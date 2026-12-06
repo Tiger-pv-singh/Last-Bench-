@@ -493,14 +493,14 @@
 
       const DESK = { x: 70, y: 45, w: 760, h: 490, r: 18 };
 
-      // --- School Championship Ladder ---
+      // --- School Championship Ladder (with Unique Abilities) ---
       const RIVALS = [
-        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",        jitter: 0.22 },
-        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",       jitter: 0.16 },
-        { stage: 3, name: "Aditya", title: "Ink-Slinger",      penId: "fountain",    jitter: 0.13 },
-        { stage: 4, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5",     jitter: 0.10 },
-        { stage: 5, name: "Vikram", title: "Desk Heavyweight", penId: "montex",      jitter: 0.08 },
-        { stage: 6, name: "Arjan",  title: "FINAL BOSS",       penId: "waterbottle", jitter: 0.05 }
+        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",        jitter: 0.22, ability: "bouncy",  abilityName: "Bouncy Ricochet",   abilityDesc: "Extra bounce on collisions!" },
+        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",       jitter: 0.16, ability: "sticky",  abilityName: "Sticky Grip",       abilityDesc: "Extra desk friction, hard to slide!" },
+        { stage: 3, name: "Aditya", title: "Ink-Slinger",      penId: "fountain",    jitter: 0.13, ability: "inkslip", abilityName: "Slippery Ink Trail",abilityDesc: "Opponents slip & spin on his ink!" },
+        { stage: 4, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5",     jitter: 0.10, ability: "speed",   abilityName: "Speed Demon",       abilityDesc: "1.14x faster flicks!" },
+        { stage: 5, name: "Vikram", title: "Desk Heavyweight", penId: "montex",      jitter: 0.08, ability: "armor",   abilityName: "Iron Armor",        abilityDesc: "Takes 25% less knockback!" },
+        { stage: 6, name: "Arjan",  title: "FINAL BOSS",       penId: "waterbottle", jitter: 0.05, ability: "puddles", abilityName: "Water Splash",      abilityDesc: "Splashes slippery water puddles!" }
       ];
 
       const POWERUP_TYPES = [
@@ -573,6 +573,8 @@
         spinMode: 0, // 0 = off, -1 = left, 1 = right
         obstacles: [],
         powerUps: [],
+        puddles: [],
+        doodles: [],
         inkMarks: [],
         turnCount: 0,
         drag: null,
@@ -639,13 +641,43 @@
         });
       }
 
+      function generateDeskDoodles() {
+        const phrases = ["LAST BENCH", "BORED", "5 MIN LEFT", "PEN FIGHT!", "NO HOMEWORK", "ARJAN BOSS", "ADITYA INK"];
+        const kinds = ["star", "ttt", "spiral", "plane", "smiley", "text", "heart"];
+        const list = [];
+        for (let i = 0; i < 9; i++) {
+          const kind = kinds[Math.floor(Math.random() * kinds.length)];
+          list.push({
+            kind,
+            x: DESK.x + 55 + Math.random() * (DESK.w - 110),
+            y: DESK.y + 45 + Math.random() * (DESK.h - 90),
+            rot: (Math.random() - 0.5) * 0.7,
+            scale: 0.75 + Math.random() * 0.5,
+            text: phrases[Math.floor(Math.random() * phrases.length)],
+            ink: Math.random() < 0.55 ? "rgba(26, 15, 7, 0.24)" : "rgba(244, 239, 224, 0.16)"
+          });
+        }
+        return list;
+      }
+
+      function spawnPuddle() {
+        if (state.puddles.length >= 3) state.puddles.shift();
+        state.puddles.push({
+          x: DESK.x + 120 + Math.random() * (DESK.w - 240),
+          y: DESK.y + 90 + Math.random() * (DESK.h - 180),
+          r: 28 + Math.random() * 14
+        });
+      }
+
       function resetRound() {
         if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
         state.phase = "duel";
         state.tieShots = [false, false];
         state.turnCount = 0;
         state.powerUps = [];
+        state.puddles = [];
         state.inkMarks = [];
+        state.doodles = generateDeskDoodles();
         if (state.mode === "champ") {
           state.p2PenId = currentRival().penId;
         }
@@ -653,6 +685,16 @@
           createPenInstance(state.p1PenId, W * 0.5, DESK.y + DESK.h - 120, -0.06, 0),
           createPenInstance(state.p2PenId, W * 0.5, DESK.y + 120, Math.PI + 0.06, 1)
         ];
+        // Apply Rival Passive Abilities in Champ mode
+        if (state.mode === "champ") {
+          const r = currentRival();
+          const rivalPen = state.pens[1];
+          if (r.ability === "bouncy") rivalPen.bounce += 0.18;
+          if (r.ability === "sticky") rivalPen.friction -= 0.015;
+          if (r.ability === "speed") { rivalPen.power *= 1.14; rivalPen.basePower = rivalPen.power; }
+          if (r.ability === "armor") { rivalPen.mass *= 1.33; rivalPen.baseMass = rivalPen.mass; }
+          if (r.ability === "puddles") spawnPuddle();
+        }
         state.turn = 0;
         state.moving = false;
         state.gameOver = false;
@@ -791,6 +833,28 @@
                 const nibY = p.y + Math.sin(p.ang) * (p.length * 0.45);
                 state.inkMarks.push({ x: nibX, y: nibY, r: 2.2 + Math.random() * 2.2, alpha: 0.72 });
                 if (state.inkMarks.length > 260) state.inkMarks.shift();
+              }
+
+              // Aditya's Slippery Ink Trail ability
+              if (state.mode === "champ" && currentRival().ability === "inkslip" && p.owner === 0 && Math.hypot(p.vx, p.vy) > 0.6) {
+                for (let im = state.inkMarks.length - 1; im >= Math.max(0, state.inkMarks.length - 60); im--) {
+                  const m = state.inkMarks[im];
+                  if (Math.hypot(p.x - m.x, p.y - m.y) < p.radius + 6) {
+                    p.vx *= 1.028; p.vy *= 1.028; p.omega += (Math.random() - 0.5) * 0.03;
+                    break;
+                  }
+                }
+              }
+
+              // Arjan's Water Puddle hydroplane
+              if (state.puddles.length > 0 && Math.hypot(p.vx, p.vy) > 0.5) {
+                for (const pud of state.puddles) {
+                  if (Math.hypot(p.x - pud.x, p.y - pud.y) < pud.r + p.radius * 0.5) {
+                    p.vx *= 1.032; p.vy *= 1.032; p.omega += 0.015;
+                    if (Math.random() < 0.25) spawnSparks(p.x, p.y, "#60a5fa", 2);
+                    break;
+                  }
+                }
               }
 
               // Power-up pickup check
@@ -1086,6 +1150,10 @@
         state.turnCount++;
         state.moving = true;
         sfx.flick();
+        if (state.mode === "champ" && currentRival().ability === "puddles" && Math.random() < 0.7) {
+          spawnPuddle();
+          spawnSparks(aiPen.x, aiPen.y, "#60a5fa", 14);
+        }
         setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} flicked!`);
       }
 
@@ -1160,6 +1228,65 @@
         ctx.beginPath();
         ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
         ctx.stroke();
+
+        // Random Last-Bench Desk Doodles
+        for (const d of state.doodles) {
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.rot);
+          ctx.scale(d.scale, d.scale);
+          ctx.strokeStyle = d.ink;
+          ctx.fillStyle = d.ink;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = "round";
+          if (d.kind === "star") {
+            ctx.beginPath();
+            for (let k = 0; k < 5; k++) {
+              const a1 = (k * 4 * Math.PI) / 5 - Math.PI / 2;
+              ctx.lineTo(Math.cos(a1) * 14, Math.sin(a1) * 14);
+            }
+            ctx.closePath(); ctx.stroke();
+          } else if (d.kind === "ttt") {
+            ctx.beginPath();
+            ctx.moveTo(-12, -4); ctx.lineTo(12, -4); ctx.moveTo(-12, 4); ctx.lineTo(12, 4);
+            ctx.moveTo(-4, -12); ctx.lineTo(-4, 12); ctx.moveTo(4, -12); ctx.lineTo(4, 12);
+            ctx.stroke();
+          } else if (d.kind === "spiral") {
+            ctx.beginPath();
+            for (let a = 0; a < Math.PI * 5; a += 0.25) {
+              const r = a * 1.1;
+              ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.stroke();
+          } else if (d.kind === "plane") {
+            ctx.beginPath();
+            ctx.moveTo(-14, 0); ctx.lineTo(14, -6); ctx.lineTo(-2, 10); ctx.closePath(); ctx.stroke();
+          } else if (d.kind === "smiley") {
+            ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(-4, -3, 1.5, 0, Math.PI * 2); ctx.arc(4, -3, 1.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 1, 6, 0.2, Math.PI - 0.2); ctx.stroke();
+          } else if (d.kind === "heart") {
+            ctx.beginPath();
+            ctx.moveTo(0, 6); ctx.bezierCurveTo(-14, -4, -8, -14, 0, -6); ctx.bezierCurveTo(8, -14, 14, -4, 0, 6);
+            ctx.stroke();
+          } else {
+            ctx.font = "16px Patrick Hand, cursive";
+            ctx.fillText(d.text, -24, 4);
+          }
+          ctx.restore();
+        }
+
+        // Water puddles (Arjan's Boss Ability)
+        for (const pud of state.puddles) {
+          ctx.save();
+          ctx.fillStyle = "rgba(59, 130, 246, 0.28)";
+          ctx.strokeStyle = "rgba(147, 197, 253, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(pud.x, pud.y, pud.r, pud.r * 0.78, 0.3, 0, Math.PI * 2);
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
 
         // Ink trails left by Aditya's Fountain Pen
         for (const m of state.inkMarks) {
@@ -1527,7 +1654,7 @@
               <img class="champ-pen-thumb" src="pens/${r.penId}.png" alt="${pen.name}" />
               <div>
                 <div class="champ-title">${r.stage}. ${r.title} ${r.name}</div>
-                <div class="champ-sub">Uses: ${pen.name} ${beaten ? "· Beaten ✓" : ""}</div>
+                <div class="champ-sub">Uses: ${pen.name} &middot; <strong>${r.abilityName}</strong>: ${r.abilityDesc}</div>
               </div>
             </div>
             <button class="champ-badge next">Fight!</button>
