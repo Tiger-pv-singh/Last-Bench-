@@ -323,6 +323,7 @@
         <button class="desk-btn" id="btnMode">Championship</button>
         <button class="desk-btn" id="btnChamp">Ladder</button>
         <button class="desk-btn" id="btnPens">Choose Pens</button>
+        <button class="desk-btn" id="btnPowerUps">Power-Ups: On</button>
         <button class="desk-btn" id="btnSound">Sound: On</button>
         <button class="desk-btn primary" id="btnReset">New Round</button>
       </div>
@@ -391,12 +392,14 @@
     (() => {
       // --- Pen Roster (Inspired by Classic School Pens) ---
       const PENS = [
-        { id: "reynolds045", name: "Reynolds 045", desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.0, power: 1.0, friction: 0.965, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
-        { id: "pilotv5",     name: "Pilot V5",     desc: "Light, fast needle-tip. Huge speed, lighter hit.", mass: 0.82, power: 1.18, friction: 0.97,  bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
-        { id: "montex",      name: "Montex Megatop", desc: "Heavyweight tank. Crushing knockback.", mass: 1.45, power: 0.88, friction: 0.958, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
-        { id: "trimax",      name: "Reynolds Trimax", desc: "Championship gel. Crisp spin & power.", mass: 1.15, power: 1.08, friction: 0.966, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
-        { id: "cello",       name: "Cello Gripper", desc: "Rubberized grip. High control, low slide.", mass: 0.95, power: 1.04, friction: 0.952, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
-        { id: "addo",        name: "Addo Gel",      desc: "Bouncy lightweight. Wild ricochets.", mass: 0.78, power: 1.22, friction: 0.972, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 }
+        { id: "reynolds045", name: "Reynolds 045",  desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.15, power: 1.0,  friction: 0.955, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
+        { id: "pilotv5",     name: "Pilot V5",      desc: "Fast needle-tip. Quick speed, lighter hit.", mass: 0.95, power: 1.14, friction: 0.96,  bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
+        { id: "fountain",    name: "Fountain Pen",  desc: "Aditya's signature nib! Leaves a royal blue ink trail.", mass: 1.32, power: 1.02, friction: 0.952, inkTrail: true, bodyColor: "#1d4e89", capColor: "#12345e", trimColor: "#dce4f0", length: 136, radius: 10.5 },
+        { id: "montex",      name: "Montex Megatop",desc: "Heavyweight tank. Crushing knockback.", mass: 1.65, power: 0.92, friction: 0.948, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
+        { id: "trimax",      name: "Reynolds Trimax",desc: "Championship gel. Crisp spin & power.", mass: 1.30, power: 1.08, friction: 0.956, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
+        { id: "cello",       name: "Cello Gripper", desc: "Rubberized grip. High control, low slide.", mass: 1.10, power: 1.04, friction: 0.945, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
+        { id: "addo",        name: "Addo Gel",      desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
+        { id: "waterbottle", name: "Arjan's Bottle",desc: "BOSS WEAPON! Massive Milton steel bottle.", mass: 2.75, power: 0.88, friction: 0.938, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
       ];
 
       // --- Preload Actual Pen Pictures ---
@@ -453,11 +456,19 @@
 
       // --- School Championship Ladder ---
       const RIVALS = [
-        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",   jitter: 0.24 },
-        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",  jitter: 0.18 },
-        { stage: 3, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5", jitter: 0.14 },
-        { stage: 4, name: "Vikram", title: "Desk Heavyweight", penId: "montex", jitter: 0.10 },
-        { stage: 5, name: "Meera",  title: "Last-Bench Champ", penId: "trimax", jitter: 0.06 }
+        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",        jitter: 0.22 },
+        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",       jitter: 0.16 },
+        { stage: 3, name: "Aditya", title: "Ink-Slinger",      penId: "fountain",    jitter: 0.13 },
+        { stage: 4, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5",     jitter: 0.10 },
+        { stage: 5, name: "Vikram", title: "Desk Heavyweight", penId: "montex",      jitter: 0.08 },
+        { stage: 6, name: "Arjan",  title: "FINAL BOSS",       penId: "waterbottle", jitter: 0.05 }
+      ];
+
+      const POWERUP_TYPES = [
+        { id: "turbo",  label: "⚡", name: "Turbo Flick",  color: "#f59e0b", desc: "1.45x flick power!" },
+        { id: "heavy",  label: "🪨", name: "Heavyweight",  color: "#8d6e63", desc: "2x mass & knockback!" },
+        { id: "shield", label: "🛡️", name: "Edge Shield",  color: "#3b82f6", desc: "Saved from 1 edge drop!" },
+        { id: "shock",  label: "💥", name: "Shockwave",    color: "#ef4444", desc: "Blasts rival on hit!" }
       ];
 
       function loadChampProgress() {
@@ -484,6 +495,10 @@
         p1PenId: "reynolds045",
         p2PenId: RIVALS[Math.min(savedChamp.stage, RIVALS.length - 1)].penId,
         champ: savedChamp,
+        powerUpsEnabled: true,
+        powerUps: [],
+        inkMarks: [],
+        turnCount: 0,
         drag: null,
         aiTimer: null,
         sparks: [],
@@ -494,11 +509,14 @@
         const spec = PENS.find(p => p.id === specId) || PENS[0];
         return {
           ...spec,
+          baseMass: spec.mass,
+          basePower: spec.power,
           owner,
           x, y,
           vx: 0, vy: 0,
           ang,
           omega: 0,
+          buffs: { turbo: 0, heavy: 0, shield: 0, shock: 0 },
           falling: false,
           fallScale: 1,
           offDesk: false
@@ -509,29 +527,45 @@
         return RIVALS[Math.min(state.champ.stage, RIVALS.length - 1)];
       }
 
+      function spawnPowerUp() {
+        if (!state.powerUpsEnabled || state.phase !== "duel" || state.powerUps.length >= 2) return;
+        const spec = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+        state.powerUps.push({
+          ...spec,
+          x: DESK.x + 120 + Math.random() * (DESK.w - 240),
+          y: DESK.y + 90 + Math.random() * (DESK.h - 180),
+          r: 18,
+          pulse: 0
+        });
+      }
+
       function resetRound() {
         if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
         state.phase = "duel";
         state.tieShots = [false, false];
+        state.turnCount = 0;
+        state.powerUps = [];
+        state.inkMarks = [];
         if (state.mode === "champ") {
           state.p2PenId = currentRival().penId;
         }
         state.pens = [
-          createPenInstance(state.p1PenId, W * 0.5, DESK.y + DESK.h - 95, -0.06, 0),
-          createPenInstance(state.p2PenId, W * 0.5, DESK.y + 95, Math.PI + 0.06, 1)
+          createPenInstance(state.p1PenId, W * 0.5, DESK.y + DESK.h - 120, -0.06, 0),
+          createPenInstance(state.p2PenId, W * 0.5, DESK.y + 120, Math.PI + 0.06, 1)
         ];
         state.turn = 0;
         state.moving = false;
         state.gameOver = false;
         state.drag = null;
         state.sparks = [];
+        if (state.powerUpsEnabled) spawnPowerUp();
         document.getElementById("victoryModal").classList.remove("show");
         updateHUD();
         if (state.mode === "champ") {
           const r = currentRival();
-          setCoach(`Stage ${r.stage}/5: Beat ${r.title} ${r.name} to win their ${PENS.find(p => p.id === r.penId).name}!`);
+          setCoach(`Stage ${r.stage}/6: Beat ${r.title} ${r.name}! (No 1st-round outs)`);
         } else {
-          setCoach("Drag back from your pen to aim & release to flick!");
+          setCoach("Opening round: edges have a safety rail! Aim & position your pen.");
         }
       }
 
@@ -559,8 +593,9 @@
           : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`;
         document.getElementById("p2Score").textContent = `${oppLabel}: ${state.scores[1]}`;
         document.getElementById("btnMode").textContent =
-          state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/5)`
+          state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/6)`
           : (state.mode === "ai" ? "Quick AI" : "2 Players");
+        document.getElementById("btnPowerUps").textContent = `Power-Ups: ${state.powerUpsEnabled ? "On" : "Off"}`;
       }
 
       function setCoach(txt) { document.getElementById("coachSlip").textContent = txt; }
@@ -645,6 +680,29 @@
             p.omega *= angDamp;
 
             if (step === SUBSTEPS - 1) {
+              if (p.inkTrail && Math.hypot(p.vx, p.vy) > 0.35) {
+                const nibX = p.x + Math.cos(p.ang) * (p.length * 0.45);
+                const nibY = p.y + Math.sin(p.ang) * (p.length * 0.45);
+                state.inkMarks.push({ x: nibX, y: nibY, r: 2.2 + Math.random() * 2.2, alpha: 0.72 });
+                if (state.inkMarks.length > 260) state.inkMarks.shift();
+              }
+
+              // Power-up pickup check
+              if (state.powerUpsEnabled && state.phase === "duel") {
+                for (let pi = state.powerUps.length - 1; pi >= 0; pi--) {
+                  const pu = state.powerUps[pi];
+                  if (Math.hypot(p.x - pu.x, p.y - pu.y) < p.radius + pu.r + 14) {
+                    p.buffs[pu.id] = (p.buffs[pu.id] || 0) + 1;
+                    p.mass = p.baseMass * (p.buffs.heavy > 0 ? 2.0 : 1.0);
+                    p.power = p.basePower * (p.buffs.turbo > 0 ? 1.42 : 1.0);
+                    spawnSparks(pu.x, pu.y, pu.color, 18);
+                    playTone(720, 0.12, "sine", 0.14, 1040);
+                    setCoach(`${p.owner === 0 ? "You" : "Rival"} picked up ${pu.name}! (${pu.desc})`);
+                    state.powerUps.splice(pi, 1);
+                  }
+                }
+              }
+
               if (Math.hypot(p.vx, p.vy) < 0.07 && Math.abs(p.omega) < 0.002) {
                 p.vx = 0; p.vy = 0; p.omega = 0;
               } else {
@@ -653,9 +711,23 @@
             }
 
             if (!isOnDesk(p.x, p.y)) {
-              p.falling = true;
-              sfx.fall();
-              anyMoving = true;
+              const openingGuard = state.phase === "duel" && state.turnCount <= 2;
+              if (openingGuard || p.buffs.shield > 0) {
+                if (!openingGuard && p.buffs.shield > 0) {
+                  p.buffs.shield--;
+                  setCoach(`${p.owner === 0 ? "Your" : "Rival's"} Edge Shield saved them!`);
+                }
+                if (p.x < DESK.x) { p.x = DESK.x + 6; p.vx = Math.abs(p.vx) * 0.72; }
+                if (p.x > DESK.x + DESK.w) { p.x = DESK.x + DESK.w - 6; p.vx = -Math.abs(p.vx) * 0.72; }
+                if (p.y < DESK.y) { p.y = DESK.y + 6; p.vy = Math.abs(p.vy) * 0.72; }
+                if (p.y > DESK.y + DESK.h) { p.y = DESK.y + DESK.h - 6; p.vy = -Math.abs(p.vy) * 0.72; }
+                sfx.clack(3);
+                spawnSparks(p.x, p.y, "#3b82f6", 10);
+              } else {
+                p.falling = true;
+                sfx.fall();
+                anyMoving = true;
+              }
             }
           }
 
@@ -727,6 +799,17 @@
                 if (hitSpd > 0.8) {
                   sfx.clack(hitSpd);
                   spawnSparks((cp.c1x + cp.c2x) * 0.5, (cp.c1y + cp.c2y) * 0.5, "#fff5d6", 12);
+                  if (a.buffs.shock > 0) {
+                    a.buffs.shock--;
+                    const sdx = b.x - a.x, sdy = b.y - a.y, sd = Math.hypot(sdx, sdy) || 1;
+                    b.vx += (sdx / sd) * 9; b.vy += (sdy / sd) * 9;
+                    spawnSparks(b.x, b.y, "#ef4444", 22);
+                  } else if (b.buffs.shock > 0) {
+                    b.buffs.shock--;
+                    const sdx = a.x - b.x, sdy = a.y - b.y, sd = Math.hypot(sdx, sdy) || 1;
+                    a.vx += (sdx / sd) * 9; a.vy += (sdy / sd) * 9;
+                    spawnSparks(a.x, a.y, "#ef4444", 22);
+                  }
                 }
               }
             }
@@ -818,6 +901,7 @@
           if (p0Out || p1Out) {
             handleRoundWin(p1Out ? 0 : 1);
           } else {
+            if (state.powerUpsEnabled && Math.random() < 0.45) spawnPowerUp();
             state.turn = 1 - state.turn;
             if (state.mode !== "local" && state.turn === 1) {
               setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
@@ -849,20 +933,31 @@
           return;
         }
 
-        const dx = playerPen.x - aiPen.x;
-        const dy = playerPen.y - aiPen.y;
+        // Smart edge-knocking aim: push player toward their nearest desk edge
+        const edges = [
+          { dx: -1, dy: 0, d: playerPen.x - DESK.x },
+          { dx: 1,  dy: 0, d: DESK.x + DESK.w - playerPen.x },
+          { dx: 0,  dy: -1, d: playerPen.y - DESK.y },
+          { dx: 0,  dy: 1,  d: DESK.y + DESK.h - playerPen.y }
+        ].sort((u, v) => u.d - v.d);
+        const aimX = playerPen.x - edges[0].dx * 16;
+        const aimY = playerPen.y - edges[0].dy * 16;
+        const dx = aimX - aiPen.x;
+        const dy = aimY - aiPen.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const speed = Math.min(22, Math.max(12, dist * 0.065)) * aiPen.power;
-        const maxJitter = state.mode === "champ" ? currentRival().jitter : 0.14;
+        const speed = Math.min(18.5, Math.max(11, dist * 0.055)) * aiPen.power;
+        const maxJitter = state.mode === "champ" ? currentRival().jitter : 0.12;
         const jitter = (Math.random() - 0.5) * maxJitter;
         const ang = Math.atan2(dy, dx) + jitter;
 
         aiPen.vx = Math.cos(ang) * speed;
         aiPen.vy = Math.sin(ang) * speed;
-        aiPen.omega = (Math.random() - 0.5) * 0.12;
+        aiPen.omega = (Math.random() - 0.5) * 0.11;
+        if (aiPen.buffs.turbo > 0) { aiPen.buffs.turbo--; aiPen.power = aiPen.basePower; }
+        state.turnCount++;
         state.moving = true;
         sfx.flick();
-        setCoach("Rival flicked!");
+        setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} flicked!`);
       }
 
       // --- Rendering ---
@@ -929,13 +1024,43 @@
         }
         ctx.restore();
 
-        // Bevel edge
-        ctx.strokeStyle = "rgba(255, 218, 175, 0.24)";
-        ctx.lineWidth = 2;
+        // Bevel edge (amber safety rail on opening round!)
+        const openingGuard = state.phase === "duel" && state.turnCount <= 2;
+        ctx.strokeStyle = openingGuard ? "rgba(245, 158, 11, 0.72)" : "rgba(255, 218, 175, 0.24)";
+        ctx.lineWidth = openingGuard ? 5 : 2;
         ctx.beginPath();
         ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
         ctx.stroke();
+
+        // Ink trails left by Aditya's Fountain Pen
+        for (const m of state.inkMarks) {
+          ctx.fillStyle = `rgba(24, 52, 128, ${m.alpha})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
+      }
+
+      function drawPowerUps() {
+        for (const pu of state.powerUps) {
+          pu.pulse = (pu.pulse + 0.06) % (Math.PI * 2);
+          const sc = 1 + Math.sin(pu.pulse) * 0.08;
+          ctx.save();
+          ctx.translate(pu.x, pu.y);
+          ctx.scale(sc, sc);
+          ctx.fillStyle = "rgba(18, 10, 4, 0.35)";
+          ctx.beginPath(); ctx.arc(2, 4, pu.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#f4efe0";
+          ctx.strokeStyle = pu.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, pu.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.font = "18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(pu.label, 0, 1);
+          ctx.restore();
+        }
       }
 
       function drawPen(pen) {
@@ -1089,6 +1214,7 @@
       function loop() {
         ctx.clearRect(0, 0, W, H);
         drawDesk();
+        drawPowerUps();
         stepPhysics();
         for (const p of state.pens) drawPen(p);
         drawAimArrow();
@@ -1143,11 +1269,13 @@
         const dist = Math.min(150, Math.hypot(dx, dy));
         if (dist < 12) return;
 
-        const power = (dist / 150) * 23 * pen.power;
+        const power = (dist / 150) * 18.5 * pen.power;
         const ang = Math.atan2(dy, dx);
         pen.vx = Math.cos(ang) * power;
         pen.vy = Math.sin(ang) * power;
-        pen.omega = ((Math.random() - 0.5) * 0.14) * (dist / 150);
+        pen.omega = ((Math.random() - 0.5) * 0.12) * (dist / 150);
+        if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower; }
+        state.turnCount++;
         state.moving = true;
         sfx.flick();
         setCoach("Nice flick!");
@@ -1239,6 +1367,12 @@
         state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
         state.scores = [0, 0];
         resetRound();
+      });
+      document.getElementById("btnPowerUps").addEventListener("click", () => {
+        state.powerUpsEnabled = !state.powerUpsEnabled;
+        if (!state.powerUpsEnabled) state.powerUps = [];
+        else if (state.powerUps.length === 0) spawnPowerUp();
+        updateHUD();
       });
       document.getElementById("btnSound").addEventListener("click", () => {
         soundEnabled = !soundEnabled;

@@ -1027,6 +1027,13 @@
       </div>
       <div class="rule-row">
         <div>
+          <div class="rule-name">Even Splits Only</div>
+          <div class="rule-desc">Only allow splitting evenly so both hands match (e.g. 4 &amp; 0 → 2 &amp; 2, 3 &amp; 1 → 2 &amp; 2). Prevents infinite stall loops!</div>
+        </div>
+        <label class="toggle-switch"><input type="checkbox" id="optEvenSplits" checked /><span class="toggle-slider"></span></label>
+      </div>
+      <div class="rule-row">
+        <div>
           <div class="rule-name">Rollover</div>
           <div class="rule-desc">If a hand goes over 5, subtract 5 instead of eliminating it (e.g. 4 + 3 = 7 → 2). Exact 5 still knocks it out!</div>
         </div>
@@ -1193,7 +1200,7 @@
         history: [],
         timers: [],
         logs: ["Round started: 1|1 vs 1|1"],
-        rules: { split: true, rollover: false, noOvershoot: false, suicide: false }
+        rules: { split: true, evenSplitsOnly: true, rollover: false, noOvershoot: false, suicide: false }
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1320,6 +1327,7 @@
           const nextL = l === 5 ? 0 : l;
           const nextR = r === 5 ? 0 : r;
           if ((nextL === a && nextR === b) || (nextL === b && nextR === a)) continue;
+          if (rules.evenSplitsOnly && nextL !== nextR) continue;
           results.push({ l: nextL, r: nextR, isSuicide: l === 5 || r === 5 });
         }
         return results;
@@ -1362,7 +1370,7 @@
         $("btnModeToggle").textContent = state.mode === "local" ? "2 Players" : (state.mode === "ai-easy" ? "Vs AI (Chill)" : "Vs AI (Sharp)");
         $("btnUndo").disabled = state.busy || state.history.length === 0;
 
-        const pills = [state.rules.split ? "Split: ON" : "Split: OFF"];
+        const pills = [state.rules.split ? (state.rules.evenSplitsOnly ? "Even Splits" : "Split: ON") : "Split: OFF"];
         if (state.rules.rollover) pills.push("Rollover");
         if (state.rules.noOvershoot) pills.push("Exact-5");
         if (state.rules.suicide) pills.push("Suicide Split");
@@ -1411,6 +1419,7 @@
         }
 
         $("optSplit").checked = state.rules.split;
+        $("optEvenSplits").checked = state.rules.evenSplitsOnly;
         $("optRollover").checked = state.rules.rollover;
         $("optNoOvershoot").checked = state.rules.noOvershoot;
         $("optSuicide").checked = state.rules.suicide;
@@ -1894,6 +1903,7 @@
       });
 
       $("optSplit").addEventListener("change", (e) => { state.rules.split = e.target.checked; render(); });
+      $("optEvenSplits").addEventListener("change", (e) => { state.rules.evenSplitsOnly = e.target.checked; render(); });
       $("optRollover").addEventListener("change", (e) => {
         state.rules.rollover = e.target.checked;
         if (e.target.checked) state.rules.noOvershoot = false;
