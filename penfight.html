@@ -179,12 +179,24 @@
       position: relative;
       z-index: 12;
       width: 100%;
-      max-width: 920px;
+      max-width: 960px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
+    }
+
+    .toggles-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      font-size: 13px;
+      padding: 6px 10px 7px;
     }
 
     .score-slip {
@@ -319,15 +331,11 @@
         <span class="brand-sub">Last Bench</span>
       </div>
       <div class="hud-actions">
-        <a class="desk-btn" href="index.html" title="Go to Chopsticks Game">&larr; Play Chopsticks</a>
+        <a class="desk-btn" href="index.html" title="Go to Chopsticks Game">&larr; Chopsticks</a>
         <button class="desk-btn" id="btnMode">Championship</button>
         <button class="desk-btn" id="btnChamp">Rivals</button>
-        <button class="desk-btn" id="btnPens">Choose Pens</button>
+        <button class="desk-btn" id="btnPens">Pens</button>
         <button class="desk-btn" id="btnCustomize">Customize</button>
-        <button class="desk-btn" id="btnPowerUps">Power-Ups: On</button>
-        <button class="desk-btn" id="btnObstacles">Obstacles: Off</button>
-        <button class="desk-btn" id="btnSpin">Spin: Off</button>
-        <button class="desk-btn" id="btnSound">Sound: On</button>
         <button class="desk-btn primary" id="btnReset">New Round</button>
       </div>
     </header>
@@ -341,6 +349,12 @@
         <span class="p1-txt" id="p1Score">You (Reynolds 045): 0</span>
         <span>|</span>
         <span class="p2-txt" id="p2Score">Rival (Trimax): 0</span>
+      </div>
+      <div class="toggles-strip">
+        <button class="desk-btn mini-btn" id="btnPowerUps">Power-Ups: On</button>
+        <button class="desk-btn mini-btn" id="btnObstacles">Obstacles: Off</button>
+        <button class="desk-btn mini-btn" id="btnSpin">Spin: Off</button>
+        <button class="desk-btn mini-btn" id="btnSound">Sound: On</button>
       </div>
       <div class="slip coach-slip" id="coachSlip">
         Drag back from your pen to aim &amp; release to flick! Knock the rival pen off the desk.
@@ -1460,7 +1474,7 @@
           `;
           card.onclick = () => {
             state.p1PenId = p.id;
-            renderPenGrid();
+            document.getElementById("pensModal").classList.remove("show");
             resetRound();
           };
           grid.appendChild(card);
@@ -1578,6 +1592,11 @@
       });
       document.querySelectorAll("[data-close]").forEach(btn => {
         btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.remove("show"));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach(bd => {
+        bd.addEventListener("click", (e) => {
+          if (e.target === bd) bd.classList.remove("show");
+        });
       });
 
       resetRound();
