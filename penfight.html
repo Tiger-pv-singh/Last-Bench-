@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Pen Fight &middot; Last Bench Arena</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -480,12 +481,15 @@
         win: () => [392, 494, 587, 784].forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.13), i * 85))
       };
 
-      // --- Canvas & Desk World ---
+      // --- Canvas & Desk World (HiDPI / High-Resolution) ---
       const canvas = document.getElementById("pfCanvas");
       const ctx = canvas.getContext("2d");
       const W = 900, H = 580;
-      canvas.width = W;
-      canvas.height = H;
+      const DPR = Math.max(window.devicePixelRatio || 1, 2);
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
       const DESK = { x: 70, y: 45, w: 760, h: 490, r: 18 };
 
@@ -1382,6 +1386,7 @@
       }
 
       function loop() {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         ctx.clearRect(0, 0, W, H);
         drawDesk();
         drawObstacles();

@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Chopsticks &middot; 3D Last Bench Edition</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -1099,8 +1100,10 @@
       const particles = [];
 
       function resizeCanvas() {
-        fxCanvas.width = window.innerWidth;
-        fxCanvas.height = window.innerHeight;
+        const dpr = Math.max(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = window.innerWidth * dpr;
+        fxCanvas.height = window.innerHeight * dpr;
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       window.addEventListener("resize", resizeCanvas);
       resizeCanvas();
