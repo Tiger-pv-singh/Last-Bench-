@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pen Fight &middot; Last Bench Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #24428f;
+      --ink-2: rgba(36, 66, 143, 0.72);
+      --ink-3: rgba(36, 66, 143, 0.28);
+      --red: #bf3b2b;
+      --paper: #e9e2cf;
+      --paper-hi: #f4efe0;
+      --paper-line: rgba(96, 126, 190, 0.34);
+      --tin: #c4691a;
+      --tin-dark: #8c450a;
+      --stamp: "Anton", "Arial Narrow", Impact, sans-serif;
+      --hand: "Patrick Hand", "Chalkboard SE", "Segoe Print", cursive;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 28%, #3c3229 0%, #221b15 68%, #15100c 100%);
+      color: var(--ink);
+      font-family: var(--hand);
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse 80% 74% at 50% 50%, transparent 50%, rgba(14, 8, 4, 0.56) 100%);
+      z-index: 4;
+    }
+
+    .slip {
+      position: relative;
+      padding: 9px 16px 11px;
+      color: var(--ink);
+      font-family: var(--hand);
+      background-color: var(--paper);
+      background-image: repeating-linear-gradient(transparent 0 21px, var(--paper-line) 21px, var(--paper-line) 22px);
+      background-position: 0 8px;
+      box-shadow: 0 3px 4px rgba(20, 12, 4, 0.42), 0 12px 24px rgba(20, 12, 4, 0.48);
+      clip-path: polygon(
+        0 3px, 8% 0, 17% 4px, 27% 1px, 38% 4px, 50% 0, 62% 4px, 73% 1px, 85% 4px, 94% 0, 100% 3px,
+        100% calc(100% - 3px), 93% 100%, 84% calc(100% - 4px), 72% calc(100% - 1px), 61% calc(100% - 4px),
+        49% 100%, 37% calc(100% - 4px), 26% calc(100% - 1px), 15% calc(100% - 4px), 6% 100%, 0 calc(100% - 3px)
+      );
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 12;
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-slip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 15px 8px;
+      transform: rotate(-1deg);
+    }
+
+    .brand-title {
+      font-family: var(--stamp);
+      font-size: clamp(20px, 3vw, 26px);
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      font-family: var(--stamp);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--red);
+      border: 1.5px solid var(--red);
+      padding: 1px 6px;
+      border-radius: 3px;
+      transform: rotate(-2deg);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .desk-btn {
+      appearance: none;
+      border: none;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: var(--hand);
+      font-size: 15px;
+      line-height: 1;
+      padding: 8px 12px 9px;
+      color: var(--ink);
+      background-color: var(--paper-hi);
+      background-image: repeating-linear-gradient(transparent 0 19px, var(--paper-line) 19px, var(--paper-line) 20px);
+      box-shadow: 0 3px 4px rgba(20, 12, 4, 0.4), 0 7px 14px rgba(20, 12, 4, 0.35);
+      clip-path: polygon(0 2px, 18% 0, 42% 3px, 68% 0, 100% 2px, 100% calc(100% - 2px), 78% 100%, 48% calc(100% - 3px), 19% 100%, 0 calc(100% - 2px));
+      transition: transform 0.14s ease, filter 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .desk-btn:hover { transform: translateY(-2px) rotate(-0.8deg); filter: brightness(1.03); }
+    .desk-btn:active { transform: translateY(1px) scale(0.97); }
+    .desk-btn.primary {
+      background: linear-gradient(180deg, #dc7e26 0%, var(--tin) 100%);
+      color: #fffaf0;
+      font-family: var(--stamp);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-size: 14px;
+      padding: 9px 14px;
+      text-shadow: 0 1px 2px rgba(40, 16, 0, 0.45);
+    }
+
+    /* Arena Canvas Container */
+    .desk-stage {
+      position: relative;
+      z-index: 6;
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+    }
+
+    canvas#pfCanvas {
+      aspect-ratio: 900 / 580;
+      width: 100%;
+      height: auto;
+      max-width: 900px;
+      max-height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.68));
+    }
+
+    .bottom-hud {
+      position: relative;
+      z-index: 12;
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .score-slip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 16px;
+      padding: 7px 14px;
+    }
+    .p1-txt { color: var(--ink); font-family: var(--stamp); letter-spacing: 0.03em; }
+    .p2-txt { color: var(--red); font-family: var(--stamp); letter-spacing: 0.03em; }
+
+    .coach-slip {
+      font-size: 16px;
+      text-align: center;
+      padding: 7px 16px;
+      transform: rotate(-0.5deg);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(14, 9, 4, 0.68);
+      backdrop-filter: blur(2.5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.show { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 20px 22px 22px;
+      transform: rotate(-0.5deg);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--red);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .modal-title {
+      font-family: var(--stamp);
+      font-size: 24px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+    .close-x {
+      appearance: none;
+      border: 2px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--stamp);
+      font-size: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .close-x:hover { background: var(--ink); color: var(--paper-hi); }
+
+    .pen-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .pen-card {
+      border: 2px solid var(--ink-3);
+      background: rgba(255, 252, 244, 0.65);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .pen-card:hover { transform: translateY(-2px); border-color: var(--ink); }
+    .pen-card.selected { border-color: var(--tin); box-shadow: 0 0 0 2px var(--tin); background: #fffaf0; }
+    .pen-card-name { font-family: var(--stamp); font-size: 17px; color: var(--ink); }
+    .pen-card-sub { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+    .pen-stats { font-size: 13px; color: var(--ink); display: flex; gap: 10px; }
+
+    .victory-card { text-align: center; max-width: 420px; }
+    .victory-stamp {
+      display: inline-block; font-family: var(--stamp); font-size: clamp(32px, 7vw, 44px);
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--red);
+      border: 4px solid var(--red); padding: 4px 18px; border-radius: 6px;
+      transform: rotate(-5deg); margin: 8px 0 12px;
+    }
+
+    /* Championship Ladder Rungs */
+    .champ-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+    .champ-rung {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; border: 2px solid var(--ink-3); border-radius: 8px;
+      background: rgba(255, 252, 244, 0.68);
+    }
+    .champ-rung.current { border-color: var(--tin); background: #fffaf0; box-shadow: 0 0 0 2px rgba(196,105,26,0.28); }
+    .champ-rung.beaten { border-color: #2e7d32; background: rgba(232, 245, 233, 0.72); }
+    .champ-rung.locked { opacity: 0.55; }
+    .champ-info { display: flex; align-items: center; gap: 10px; }
+    .champ-pen-thumb { width: 72px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
+    .champ-title { font-family: var(--stamp); font-size: 16px; color: var(--ink); line-height: 1.1; }
+    .champ-sub { font-size: 13px; color: var(--ink-2); }
+    .champ-badge {
+      font-family: var(--stamp); font-size: 12px; letter-spacing: 0.05em;
+      padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
+    }
+    .champ-badge.won { color: #1b5e20; border: 1.5px solid #2e7d32; }
+    .champ-badge.next { background: var(--tin); color: #fffaf0; cursor: pointer; border: none; }
+    .champ-badge.lock { color: var(--ink-2); border: 1.5px dashed var(--ink-3); }
+    .pen-card.locked-pen { opacity: 0.55; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="vignette"></div>
+
+  <div class="wrap">
+    <header class="topbar">
+      <div class="slip brand-slip">
+        <span class="brand-title">Pen Fight</span>
+        <span class="brand-sub">Last Bench</span>
+      </div>
+      <div class="hud-actions">
+        <a class="desk-btn" href="chopsticks.html" title="Go to Chopsticks Game">&larr; Play Chopsticks</a>
+        <button class="desk-btn" id="btnMode">Championship</button>
+        <button class="desk-btn" id="btnChamp">Ladder</button>
+        <button class="desk-btn" id="btnPens">Choose Pens</button>
+        <button class="desk-btn" id="btnSound">Sound: On</button>
+        <button class="desk-btn primary" id="btnReset">New Round</button>
+      </div>
+    </header>
+
+    <main class="desk-stage">
+      <canvas id="pfCanvas"></canvas>
+    </main>
+
+    <footer class="bottom-hud">
+      <div class="slip score-slip">
+        <span class="p1-txt" id="p1Score">You (Reynolds 045): 0</span>
+        <span>|</span>
+        <span class="p2-txt" id="p2Score">Rival (Trimax): 0</span>
+      </div>
+      <div class="slip coach-slip" id="coachSlip">
+        Drag back from your pen to aim &amp; release to flick! Knock the rival pen off the desk.
+      </div>
+    </footer>
+  </div>
+
+  <!-- Choose Pens Modal -->
+  <div class="modal-backdrop" id="pensModal">
+    <div class="slip modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Geometry Box &mdash; Choose Pens</h2>
+        <button class="close-x" data-close="pensModal">&times;</button>
+      </div>
+      <p style="font-size:15px;color:var(--ink-2);">Each pen has real mass, friction, and flick power on the wooden desk:</p>
+      <div class="pen-grid" id="penGrid"></div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button class="desk-btn primary" data-close="pensModal">Back to Desk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Championship Ladder Modal -->
+  <div class="modal-backdrop" id="champModal">
+    <div class="slip modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">School Championship Ladder</h2>
+        <button class="close-x" data-close="champModal">&times;</button>
+      </div>
+      <p style="font-size:15px;color:var(--ink-2);">Beat each classroom rival to win their signature pen and claim the Last Bench!</p>
+      <div class="champ-list" id="champList"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <button class="desk-btn" id="btnResetLadder" style="color:var(--red);">Reset Ladder</button>
+        <button class="desk-btn primary" data-close="champModal">Back to Desk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="modal-backdrop" id="victoryModal">
+    <div class="slip modal-card victory-card">
+      <div class="victory-stamp" id="victoryStamp">KNOCKED OFF!</div>
+      <p id="victorySub" style="font-size:19px;margin-bottom:16px;">Rival pen fell off the desk!</p>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button class="desk-btn primary" id="btnPlayAgain">Next Round</button>
+        <button class="desk-btn" data-close="victoryModal">Inspect Desk</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // --- Pen Roster (Inspired by Classic School Pens) ---
+      const PENS = [
+        { id: "reynolds045", name: "Reynolds 045", desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.0, power: 1.0, friction: 0.965, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
+        { id: "pilotv5",     name: "Pilot V5",     desc: "Light, fast needle-tip. Huge speed, lighter hit.", mass: 0.82, power: 1.18, friction: 0.97,  bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
+        { id: "montex",      name: "Montex Megatop", desc: "Heavyweight tank. Crushing knockback.", mass: 1.45, power: 0.88, friction: 0.958, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
+        { id: "trimax",      name: "Reynolds Trimax", desc: "Championship gel. Crisp spin & power.", mass: 1.15, power: 1.08, friction: 0.966, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
+        { id: "cello",       name: "Cello Gripper", desc: "Rubberized grip. High control, low slide.", mass: 0.95, power: 1.04, friction: 0.952, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
+        { id: "addo",        name: "Addo Gel",      desc: "Bouncy lightweight. Wild ricochets.", mass: 0.78, power: 1.22, friction: 0.972, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 }
+      ];
+
+      // --- Preload Actual Pen Pictures ---
+      const penImages = {};
+      PENS.forEach(p => {
+        const img = new Image();
+        img.src = `pens/${p.id}.png`;
+        penImages[p.id] = img;
+      });
+
+      // --- WebAudio SFX ---
+      let soundEnabled = true;
+      let audioCtx = null;
+      function getCtx() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function playTone(freq, dur, type = "triangle", gainVal = 0.14, slideTo = null) {
+        const ctx = getCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      const sfx = {
+        flick: () => playTone(260, 0.08, "triangle", 0.18, 120),
+        clack: (spd = 5) => playTone(520 + Math.min(300, spd * 25), 0.055, "square", Math.min(0.18, 0.05 + spd * 0.012), 210),
+        fall: () => playTone(320, 0.35, "sawtooth", 0.16, 75),
+        win: () => [392, 494, 587, 784].forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.13), i * 85))
+      };
+
+      // --- Canvas & Desk World ---
+      const canvas = document.getElementById("pfCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = 900, H = 580;
+      canvas.width = W;
+      canvas.height = H;
+
+      const DESK = { x: 70, y: 45, w: 760, h: 490, r: 18 };
+
+      // --- School Championship Ladder ---
+      const RIVALS = [
+        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",   jitter: 0.24 },
+        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",  jitter: 0.18 },
+        { stage: 3, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5", jitter: 0.14 },
+        { stage: 4, name: "Vikram", title: "Desk Heavyweight", penId: "montex", jitter: 0.10 },
+        { stage: 5, name: "Meera",  title: "Last-Bench Champ", penId: "trimax", jitter: 0.06 }
+      ];
+
+      function loadChampProgress() {
+        try {
+          const saved = JSON.parse(localStorage.getItem("pf_champ_v1") || "null");
+          if (saved && Array.isArray(saved.unlocked)) return saved;
+        } catch {}
+        return { stage: 0, unlocked: ["reynolds045"] };
+      }
+      function saveChampProgress() {
+        try { localStorage.setItem("pf_champ_v1", JSON.stringify(state.champ)); } catch {}
+      }
+
+      // --- State ---
+      const savedChamp = loadChampProgress();
+      const state = {
+        mode: "champ", // "champ" | "ai" | "local"
+        phase: "duel", // "duel" | "tiebreak"
+        tieShots: [false, false],
+        turn: 0,    // 0 = bottom (P1), 1 = top (P2/AI)
+        moving: false,
+        gameOver: false,
+        scores: [0, 0],
+        p1PenId: "reynolds045",
+        p2PenId: RIVALS[Math.min(savedChamp.stage, RIVALS.length - 1)].penId,
+        champ: savedChamp,
+        drag: null,
+        aiTimer: null,
+        sparks: [],
+        pens: []
+      };
+
+      function createPenInstance(specId, x, y, ang, owner) {
+        const spec = PENS.find(p => p.id === specId) || PENS[0];
+        return {
+          ...spec,
+          owner,
+          x, y,
+          vx: 0, vy: 0,
+          ang,
+          omega: 0,
+          falling: false,
+          fallScale: 1,
+          offDesk: false
+        };
+      }
+
+      function currentRival() {
+        return RIVALS[Math.min(state.champ.stage, RIVALS.length - 1)];
+      }
+
+      function resetRound() {
+        if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
+        state.phase = "duel";
+        state.tieShots = [false, false];
+        if (state.mode === "champ") {
+          state.p2PenId = currentRival().penId;
+        }
+        state.pens = [
+          createPenInstance(state.p1PenId, W * 0.5, DESK.y + DESK.h - 95, -0.06, 0),
+          createPenInstance(state.p2PenId, W * 0.5, DESK.y + 95, Math.PI + 0.06, 1)
+        ];
+        state.turn = 0;
+        state.moving = false;
+        state.gameOver = false;
+        state.drag = null;
+        state.sparks = [];
+        document.getElementById("victoryModal").classList.remove("show");
+        updateHUD();
+        if (state.mode === "champ") {
+          const r = currentRival();
+          setCoach(`Stage ${r.stage}/5: Beat ${r.title} ${r.name} to win their ${PENS.find(p => p.id === r.penId).name}!`);
+        } else {
+          setCoach("Drag back from your pen to aim & release to flick!");
+        }
+      }
+
+      function startTiebreaker(msg = "DOUBLE OUT! Both pens lined up on the left — flick closest to the right edge!") {
+        if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
+        state.phase = "tiebreak";
+        state.tieShots = [false, false];
+        state.pens = [
+          createPenInstance(state.p1PenId, DESK.x + 115, DESK.y + DESK.h * 0.66, 0, 0),
+          createPenInstance(state.p2PenId, DESK.x + 115, DESK.y + DESK.h * 0.34, 0, 1)
+        ];
+        state.turn = 0;
+        state.moving = false;
+        state.gameOver = false;
+        state.drag = null;
+        setCoach(msg);
+      }
+
+      function updateHUD() {
+        const p1 = PENS.find(p => p.id === state.p1PenId);
+        const p2 = PENS.find(p => p.id === state.p2PenId);
+        document.getElementById("p1Score").textContent = `You (${p1.name}): ${state.scores[0]}`;
+        const oppLabel = state.mode === "champ"
+          ? `${currentRival().name} (${p2.name})`
+          : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`;
+        document.getElementById("p2Score").textContent = `${oppLabel}: ${state.scores[1]}`;
+        document.getElementById("btnMode").textContent =
+          state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/5)`
+          : (state.mode === "ai" ? "Quick AI" : "2 Players");
+      }
+
+      function setCoach(txt) { document.getElementById("coachSlip").textContent = txt; }
+
+      // --- Geometry Helpers for Capsule Collision ---
+      function getEndpoints(pen) {
+        const half = pen.length * 0.5;
+        const cx = Math.cos(pen.ang) * half;
+        const cy = Math.sin(pen.ang) * half;
+        return { ax: pen.x - cx, ay: pen.y - cy, bx: pen.x + cx, by: pen.y + cy };
+      }
+
+      function closestPointsBetweenSegments(p1, q1, p2, q2) {
+        const d1x = q1.x - p1.x, d1y = q1.y - p1.y;
+        const d2x = q2.x - p2.x, d2y = q2.y - p2.y;
+        const rx = p1.x - p2.x, ry = p1.y - p2.y;
+        const a = d1x * d1x + d1y * d1y;
+        const e = d2x * d2x + d2y * d2y;
+        const f = d2x * rx + d2y * ry;
+        let s, t;
+        if (a <= 1e-6 && e <= 1e-6) { s = t = 0; }
+        else if (a <= 1e-6) { s = 0; t = Math.max(0, Math.min(1, f / e)); }
+        else {
+          const c = d1x * rx + d1y * ry;
+          if (e <= 1e-6) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
+          else {
+            const b = d1x * d2x + d1y * d2y;
+            const denom = a * e - b * b;
+            s = denom !== 0 ? Math.max(0, Math.min(1, (b * f - c * e) / denom)) : 0;
+            t = (b * s + f) / e;
+            if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
+            else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
+          }
+        }
+        return {
+          c1x: p1.x + d1x * s, c1y: p1.y + d1y * s,
+          c2x: p2.x + d2x * t, c2y: p2.y + d2y * t
+        };
+      }
+
+      function spawnSparks(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 1.5 + Math.random() * 4.5;
+          state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+        }
+      }
+
+      function isOnDesk(x, y) {
+        return x >= DESK.x && x <= DESK.x + DESK.w && y >= DESK.y && y <= DESK.y + DESK.h;
+      }
+
+      // --- Accurate Sub-Stepped 2D Rigid-Body Physics ---
+      function stepPhysics() {
+        const SUBSTEPS = 4;
+        const dt = 1 / SUBSTEPS;
+        let anyMoving = false;
+        const [a, b] = state.pens;
+
+        for (let step = 0; step < SUBSTEPS; step++) {
+          for (const p of state.pens) {
+            if (p.offDesk) continue;
+
+            if (p.falling) {
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              p.vy += 0.45 * dt;
+              p.ang += p.omega * dt;
+              p.fallScale = Math.max(0.2, p.fallScale - 0.032 * dt);
+              if (p.fallScale <= 0.22) p.offDesk = true;
+              anyMoving = true;
+              continue;
+            }
+
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.ang += p.omega * dt;
+            const linDamp = Math.pow(p.friction, dt);
+            const angDamp = Math.pow(0.935, dt);
+            p.vx *= linDamp;
+            p.vy *= linDamp;
+            p.omega *= angDamp;
+
+            if (step === SUBSTEPS - 1) {
+              if (Math.hypot(p.vx, p.vy) < 0.07 && Math.abs(p.omega) < 0.002) {
+                p.vx = 0; p.vy = 0; p.omega = 0;
+              } else {
+                anyMoving = true;
+              }
+            }
+
+            if (!isOnDesk(p.x, p.y)) {
+              p.falling = true;
+              sfx.fall();
+              anyMoving = true;
+            }
+          }
+
+          // Pen-to-Pen Capsule Rigid-Body Collision (active in duel mode)
+          if (state.phase === "duel" && a && b && !a.falling && !b.falling && !a.offDesk && !b.offDesk) {
+            const ea = getEndpoints(a);
+            const eb = getEndpoints(b);
+            const cp = closestPointsBetweenSegments(
+              { x: ea.ax, y: ea.ay }, { x: ea.bx, y: ea.by },
+              { x: eb.ax, y: eb.ay }, { x: eb.bx, y: eb.by }
+            );
+            const dx = cp.c2x - cp.c1x;
+            const dy = cp.c2y - cp.c1y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.radius + b.radius;
+
+            if (dist < minDist && dist > 1e-4) {
+              const nx = dx / dist, ny = dy / dist;
+              const overlap = minDist - dist;
+              const invMassA = 1 / a.mass, invMassB = 1 / b.mass;
+              const invMassSum = invMassA + invMassB;
+
+              // Positional correction
+              a.x -= nx * overlap * (invMassA / invMassSum);
+              a.y -= ny * overlap * (invMassA / invMassSum);
+              b.x += nx * overlap * (invMassB / invMassSum);
+              b.y += ny * overlap * (invMassB / invMassSum);
+
+              // True rod moment of inertia I = (1/12) * m * L^2
+              const invIA = 12 / (a.mass * a.length * a.length);
+              const invIB = 12 / (b.mass * b.length * b.length);
+
+              const rAx = cp.c1x - a.x, rAy = cp.c1y - a.y;
+              const rBx = cp.c2x - b.x, rBy = cp.c2y - b.y;
+              const vAx = a.vx - a.omega * rAy, vAy = a.vy + a.omega * rAx;
+              const vBx = b.vx - b.omega * rBy, vBy = b.vy + b.omega * rBx;
+              const rvx = vBx - vAx, rvy = vBy - vAy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+
+              if (velAlongNormal < 0) {
+                const e = 0.84;
+                const rACrossN = rAx * ny - rAy * nx;
+                const rBCrossN = rBx * ny - rBy * nx;
+                const denom = invMassSum + rACrossN * rACrossN * invIA + rBCrossN * rBCrossN * invIB;
+                const j = -(1 + e) * velAlongNormal / denom;
+                const ix = j * nx, iy = j * ny;
+
+                a.vx -= ix * invMassA; a.vy -= iy * invMassA;
+                b.vx += ix * invMassB; b.vy += iy * invMassB;
+                a.omega -= rACrossN * j * invIA;
+                b.omega += rBCrossN * j * invIB;
+
+                // Tangential friction impulse for realistic glancing spin
+                const tx = -ny, ty = nx;
+                const velAlongTangent = rvx * tx + rvy * ty;
+                const rACrossT = rAx * ty - rAy * tx;
+                const rBCrossT = rBx * ty - rBy * tx;
+                const denomT = invMassSum + rACrossT * rACrossT * invIA + rBCrossT * rBCrossT * invIB;
+                let jt = -velAlongTangent / denomT;
+                const mu = 0.25;
+                jt = Math.max(-mu * j, Math.min(mu * j, jt));
+                const ftx = jt * tx, fty = jt * ty;
+                a.vx -= ftx * invMassA; a.vy -= fty * invMassA;
+                b.vx += ftx * invMassB; b.vy += fty * invMassB;
+                a.omega -= rACrossT * jt * invIA;
+                b.omega += rBCrossT * jt * invIB;
+
+                const hitSpd = Math.abs(velAlongNormal);
+                if (hitSpd > 0.8) {
+                  sfx.clack(hitSpd);
+                  spawnSparks((cp.c1x + cp.c2x) * 0.5, (cp.c1y + cp.c2y) * 0.5, "#fff5d6", 12);
+                }
+              }
+            }
+          }
+        }
+
+        // Sparks
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const s = state.sparks[i];
+          s.x += s.vx; s.y += s.vy; s.life -= 0.04;
+          if (s.life <= 0) state.sparks.splice(i, 1);
+        }
+
+      function handleRoundWin(winner, customStamp, customSub) {
+        state.gameOver = true;
+        state.scores[winner]++;
+        sfx.win();
+        let stamp = customStamp || (winner === 0 ? "YOU WIN!" : (state.mode === "local" ? "P2 WINS!" : "RIVAL WINS!"));
+        let sub = customSub || (winner === 0 ? "You knocked the rival pen off the desk!" : "Your pen fell off the desk!");
+
+        if (state.mode === "champ" && winner === 0) {
+          const r = currentRival();
+          const wonPen = PENS.find(p => p.id === r.penId);
+          const newlyWon = !state.champ.unlocked.includes(r.penId);
+          if (newlyWon) state.champ.unlocked.push(r.penId);
+          if (state.champ.stage < RIVALS.length - 1) {
+            state.champ.stage++;
+            stamp = `BEAT ${r.name.toUpperCase()}!`;
+            sub = newlyWon ? `You won their ${wonPen.name}! Next up: ${currentRival().name}.` : `Stage ${r.stage} cleared! Next up: ${currentRival().name}.`;
+          } else {
+            state.champ.stage = RIVALS.length;
+            stamp = "CLASS CHAMPION!";
+            sub = newlyWon ? `You beat ${r.name} and claimed the ${wonPen.name}!` : `You defended your Last-Bench Championship!`;
+          }
+          saveChampProgress();
+        }
+
+        updateHUD();
+        document.getElementById("victoryStamp").textContent = stamp;
+        document.getElementById("victorySub").textContent = sub;
+        document.getElementById("victoryModal").classList.add("show");
+      }
+
+        // Check turn transition / win / double-out tiebreaker
+        if (state.moving && !anyMoving && !state.gameOver) {
+          state.moving = false;
+          const p0Out = a.offDesk || a.falling;
+          const p1Out = b.offDesk || b.falling;
+
+          if (state.phase === "tiebreak") {
+            state.tieShots[state.turn] = true;
+            if (state.tieShots[0] && state.tieShots[1]) {
+              const targetX = DESK.x + DESK.w;
+              if (p0Out && p1Out) {
+                startTiebreaker("Both overshot the edge! Re-flick from the left!");
+                return;
+              }
+              let winner, sub;
+              if (p1Out && !p0Out) {
+                winner = 0;
+                sub = "Rival overshot the edge — you win the tiebreaker!";
+              } else if (p0Out && !p1Out) {
+                winner = 1;
+                sub = "You overshot the edge — Rival wins the tiebreaker!";
+              } else {
+                const d0 = Math.max(0, Math.round(targetX - a.x));
+                const d1 = Math.max(0, Math.round(targetX - b.x));
+                winner = d0 <= d1 ? 0 : 1;
+                sub = `Closest to the edge! (${d0}px vs ${d1}px)`;
+              }
+              handleRoundWin(winner, winner === 0 ? "CLOSEST WIN!" : (state.mode === "local" ? "P2 CLOSER!" : "RIVAL CLOSER!"), sub);
+              return;
+            }
+            state.turn = 1 - state.turn;
+            if (state.mode !== "local" && state.turn === 1) {
+              setCoach("Tiebreaker: Rival is aiming for the right edge...");
+              state.aiTimer = setTimeout(runAIFlick, 650);
+            } else {
+              setCoach("Tiebreaker: Player 2 — flick closest to the right edge!");
+            }
+            return;
+          }
+
+          if (p0Out && p1Out) {
+            startTiebreaker();
+            return;
+          }
+
+          if (p0Out || p1Out) {
+            handleRoundWin(p1Out ? 0 : 1);
+          } else {
+            state.turn = 1 - state.turn;
+            if (state.mode !== "local" && state.turn === 1) {
+              setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
+              state.aiTimer = setTimeout(runAIFlick, 650);
+            } else {
+              setCoach(state.turn === 0 ? "Your turn — drag back from your pen to flick!" : "Player 2's turn — drag back from Red pen!");
+            }
+          }
+        }
+      }
+
+      function runAIFlick() {
+        if (state.gameOver) return;
+        const aiPen = state.pens[1];
+        const playerPen = state.pens[0];
+        if (!aiPen || !playerPen || aiPen.falling) return;
+
+        if (state.phase === "tiebreak") {
+          const targetX = DESK.x + DESK.w - 46 + (Math.random() - 0.5) * 44;
+          const dist = Math.max(80, targetX - aiPen.x);
+          const speed = dist * (1 - aiPen.friction);
+          const ang = (Math.random() - 0.5) * 0.08;
+          aiPen.vx = Math.cos(ang) * speed;
+          aiPen.vy = Math.sin(ang) * speed;
+          aiPen.omega = (Math.random() - 0.5) * 0.04;
+          state.moving = true;
+          sfx.flick();
+          setCoach("Rival flicked toward the edge!");
+          return;
+        }
+
+        const dx = playerPen.x - aiPen.x;
+        const dy = playerPen.y - aiPen.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const speed = Math.min(22, Math.max(12, dist * 0.065)) * aiPen.power;
+        const maxJitter = state.mode === "champ" ? currentRival().jitter : 0.14;
+        const jitter = (Math.random() - 0.5) * maxJitter;
+        const ang = Math.atan2(dy, dx) + jitter;
+
+        aiPen.vx = Math.cos(ang) * speed;
+        aiPen.vy = Math.sin(ang) * speed;
+        aiPen.omega = (Math.random() - 0.5) * 0.12;
+        state.moving = true;
+        sfx.flick();
+        setCoach("Rival flicked!");
+      }
+
+      // --- Rendering ---
+      function drawDesk() {
+        // Desk 3D slab shadow
+        ctx.save();
+        ctx.fillStyle = "#2b1b0e";
+        ctx.beginPath();
+        ctx.roundRect(DESK.x, DESK.y + 18, DESK.w, DESK.h, DESK.r);
+        ctx.fill();
+
+        // Wooden top
+        const grad = ctx.createLinearGradient(DESK.x, DESK.y, DESK.x, DESK.y + DESK.h);
+        grad.addColorStop(0, "#7c593a");
+        grad.addColorStop(0.55, "#60432a");
+        grad.addColorStop(1, "#452e1b");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
+        ctx.fill();
+
+        // Wood grain lines
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = "rgba(34, 18, 6, 0.16)";
+        ctx.lineWidth = 2;
+        for (let x = DESK.x + 14; x < DESK.x + DESK.w; x += 26) {
+          ctx.beginPath();
+          ctx.moveTo(x, DESK.y);
+          ctx.bezierCurveTo(x + 8, DESK.y + DESK.h * 0.35, x - 8, DESK.y + DESK.h * 0.65, x, DESK.y + DESK.h);
+          ctx.stroke();
+        }
+        // Subtle center chalk line or Tiebreaker edge zone
+        if (state.phase === "tiebreak") {
+          ctx.strokeStyle = "rgba(244, 239, 224, 0.35)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.moveTo(DESK.x + 115, DESK.y + 18);
+          ctx.lineTo(DESK.x + 115, DESK.y + DESK.h - 18);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(196, 105, 26, 0.85)";
+          ctx.lineWidth = 5;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(DESK.x + DESK.w - 14, DESK.y + 14);
+          ctx.lineTo(DESK.x + DESK.w - 14, DESK.y + DESK.h - 14);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(244, 239, 224, 0.78)";
+          ctx.font = "bold 16px Anton, sans-serif";
+          ctx.fillText("START", DESK.x + 92, DESK.y + 34);
+          ctx.fillStyle = "#ffd8a8";
+          ctx.fillText("TARGET EDGE", DESK.x + DESK.w - 118, DESK.y + 34);
+        } else {
+          ctx.strokeStyle = "rgba(244, 239, 224, 0.12)";
+          ctx.setLineDash([10, 10]);
+          ctx.beginPath();
+          ctx.moveTo(DESK.x + 28, DESK.y + DESK.h * 0.5);
+          ctx.lineTo(DESK.x + DESK.w - 28, DESK.y + DESK.h * 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Bevel edge
+        ctx.strokeStyle = "rgba(255, 218, 175, 0.24)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPen(pen) {
+        if (pen.offDesk) return;
+        ctx.save();
+        ctx.translate(pen.x, pen.y);
+        ctx.scale(pen.fallScale, pen.fallScale);
+        ctx.rotate(pen.ang);
+
+        const L = pen.length;
+        const R = pen.radius;
+
+        // Cast shadow
+        ctx.fillStyle = "rgba(12, 6, 2, 0.42)";
+        ctx.beginPath();
+        ctx.roundRect(-L * 0.5 + 4, -R + 8, L, R * 2, R);
+        ctx.fill();
+
+        // Active turn glow
+        if (!state.moving && !state.gameOver && pen.owner === state.turn && (state.mode === "local" || state.turn === 0)) {
+          ctx.strokeStyle = "rgba(244, 239, 224, 0.72)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-L * 0.5 - 5, -R - 5, L + 10, R * 2 + 10, R + 5);
+          ctx.stroke();
+        }
+
+        const sprite = penImages[pen.id];
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          const drawW = L * 1.12;
+          const drawH = Math.max(R * 2.5, drawW * (sprite.naturalHeight / sprite.naturalWidth));
+          ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+          ctx.restore();
+          return;
+        }
+
+        // Fallback vector barrel if image is still loading
+        ctx.fillStyle = pen.bodyColor;
+        ctx.beginPath();
+        ctx.roundRect(-L * 0.5, -R, L * 0.78, R * 2, R * 0.6);
+        ctx.fill();
+
+        // Authentic Pen-Specific Details
+        if (pen.id === "reynolds045") {
+          // Blue end-plug & "045" stripe
+          ctx.fillStyle = "#24428f";
+          ctx.fillRect(-L * 0.5, -R * 0.85, 10, R * 1.7);
+          ctx.fillRect(L * 0.04, -R, 14, R * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 9px Arial";
+          ctx.fillText("045", L * 0.045, 3);
+        } else if (pen.id === "pilotv5") {
+          // Clear ink window & silver V5 ring
+          ctx.fillStyle = "#9fb2c9";
+          ctx.fillRect(-L * 0.02, -R * 0.75, 16, R * 1.5);
+          ctx.fillStyle = "#111622";
+          ctx.fillRect(-L * 0.01, -R * 0.55, 10, R * 1.1);
+          ctx.fillStyle = "#d9e1ec";
+          ctx.fillRect(L * 0.18, -R * 0.95, 6, R * 1.9);
+        } else if (pen.id === "montex") {
+          // Gold bands & ribbed grip
+          ctx.fillStyle = "#e6b96c";
+          ctx.fillRect(-L * 0.06, -R, 5, R * 2);
+          ctx.fillRect(L * 0.22, -R, 6, R * 2);
+          ctx.fillStyle = "#c4691a";
+          for (let gx = L * 0.05; gx < L * 0.21; gx += 5) ctx.fillRect(gx, -R * 0.95, 2.5, R * 1.9);
+        } else if (pen.id === "trimax") {
+          // Red ribbed grip & metallic silver collar
+          ctx.fillStyle = "#bf3b2b";
+          ctx.fillRect(L * 0.04, -R * 1.02, L * 0.2, R * 2.04);
+          ctx.fillStyle = "rgba(0,0,0,0.28)";
+          for (let gx = L * 0.06; gx < L * 0.22; gx += 5) ctx.fillRect(gx, -R, 2, R * 2);
+        } else if (pen.id === "cello") {
+          // Visible inner refill & dark rubberized grip
+          ctx.fillStyle = "rgba(255,255,255,0.45)";
+          ctx.fillRect(-L * 0.16, -2.5, L * 0.32, 5);
+          ctx.fillStyle = "#22242a";
+          ctx.fillRect(L * 0.06, -R * 1.03, L * 0.18, R * 2.06);
+        } else if (pen.id === "addo") {
+          // Lime & white gel stripes
+          ctx.fillStyle = "#d9f0a3";
+          ctx.fillRect(-L * 0.05, -R, 10, R * 2);
+          ctx.fillStyle = "#f4efe0";
+          ctx.fillRect(L * 0.08, -R, 6, R * 2);
+        }
+
+        // Conical tip (metallic stepped nose + ballpoint tip)
+        ctx.fillStyle = pen.trimColor;
+        ctx.beginPath();
+        ctx.moveTo(L * 0.28, -R * 0.85);
+        ctx.lineTo(L * 0.52, 0);
+        ctx.lineTo(L * 0.28, R * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#222630";
+        ctx.beginPath();
+        ctx.arc(L * 0.51, 0, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cap / Grip
+        ctx.fillStyle = pen.capColor;
+        ctx.beginPath();
+        ctx.roundRect(-L * 0.52, -R * 1.05, L * 0.34, R * 2.1, R * 0.6);
+        ctx.fill();
+
+        // Pocket Clip
+        ctx.fillStyle = pen.trimColor;
+        ctx.fillRect(-L * 0.44, -R * 1.25, L * 0.28, 3.5);
+
+        // Specular highlight
+        ctx.fillStyle = "rgba(255,255,255,0.32)";
+        ctx.fillRect(-L * 0.45, -R * 0.55, L * 0.68, R * 0.38);
+
+        ctx.restore();
+      }
+
+      function drawAimArrow() {
+        if (!state.drag) return;
+        const { pen, curX, curY } = state.drag;
+        const dx = pen.x - curX;
+        const dy = pen.y - curY;
+        const dist = Math.min(150, Math.hypot(dx, dy));
+        if (dist < 10) return;
+        const ang = Math.atan2(dy, dx);
+        const endX = pen.x + Math.cos(ang) * dist * 1.15;
+        const endY = pen.y + Math.sin(ang) * dist * 1.15;
+
+        ctx.save();
+        ctx.strokeStyle = "#f4efe0";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pen.x, pen.y);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        // Arrowhead
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#c4691a";
+        ctx.translate(endX, endY);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-8, -7);
+        ctx.lineTo(-8, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function loop() {
+        ctx.clearRect(0, 0, W, H);
+        drawDesk();
+        stepPhysics();
+        for (const p of state.pens) drawPen(p);
+        drawAimArrow();
+
+        for (const s of state.sparks) {
+          ctx.globalAlpha = s.life;
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 3.5 * s.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(loop);
+      }
+
+      // --- Pointer / Slingshot Flick Controls ---
+      function toWorld(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / rect.width) * W,
+          y: ((e.clientY - rect.top) / rect.height) * H
+        };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.moving || state.gameOver) return;
+        if (state.mode !== "local" && state.turn === 1) return;
+        const pt = toWorld(e);
+        const activePen = state.pens[state.turn];
+        if (!activePen || activePen.falling) return;
+
+        // Generous grab radius around the active pen
+        if (Math.hypot(pt.x - activePen.x, pt.y - activePen.y) <= activePen.length * 0.65) {
+          canvas.setPointerCapture(e.pointerId);
+          state.drag = { pen: activePen, curX: pt.x, curY: pt.y };
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!state.drag) return;
+        const pt = toWorld(e);
+        state.drag.curX = pt.x;
+        state.drag.curY = pt.y;
+      });
+
+      canvas.addEventListener("pointerup", () => {
+        if (!state.drag) return;
+        const { pen, curX, curY } = state.drag;
+        state.drag = null;
+        const dx = pen.x - curX;
+        const dy = pen.y - curY;
+        const dist = Math.min(150, Math.hypot(dx, dy));
+        if (dist < 12) return;
+
+        const power = (dist / 150) * 23 * pen.power;
+        const ang = Math.atan2(dy, dx);
+        pen.vx = Math.cos(ang) * power;
+        pen.vy = Math.sin(ang) * power;
+        pen.omega = ((Math.random() - 0.5) * 0.14) * (dist / 150);
+        state.moving = true;
+        sfx.flick();
+        setCoach("Nice flick!");
+      });
+
+      // --- Pen Selection & Championship Ladder Modals ---
+      function renderPenGrid() {
+        const grid = document.getElementById("penGrid");
+        grid.innerHTML = "";
+        PENS.forEach(p => {
+          const unlocked = state.mode !== "champ" || state.champ.unlocked.includes(p.id);
+          const card = document.createElement("div");
+          card.className = "pen-card" + (p.id === state.p1PenId ? " selected" : "") + (unlocked ? "" : " locked-pen");
+          const ownerRival = RIVALS.find(r => r.penId === p.id);
+          card.innerHTML = `
+            <div style="height:38px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
+              <img src="pens/${p.id}.png" alt="${p.name}" style="max-width:100%;max-height:34px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.35));" />
+            </div>
+            <div class="pen-card-name">${p.name} ${unlocked ? "" : "(Locked)"}</div>
+            <div class="pen-card-sub">${unlocked ? p.desc : `Beat ${ownerRival.name} (Stage ${ownerRival.stage}) to unlock!`}</div>
+            <div class="pen-stats">
+              <span>Mass: ${p.mass.toFixed(1)}</span>
+              <span>Power: ${p.power.toFixed(1)}</span>
+            </div>
+          `;
+          if (unlocked) {
+            card.onclick = () => {
+              state.p1PenId = p.id;
+              renderPenGrid();
+              resetRound();
+            };
+          }
+          grid.appendChild(card);
+        });
+      }
+
+      function renderChampLadder() {
+        const list = document.getElementById("champList");
+        list.innerHTML = "";
+        RIVALS.forEach((r, idx) => {
+          const pen = PENS.find(p => p.id === r.penId);
+          const beaten = idx < state.champ.stage;
+          const isCurrent = idx === state.champ.stage || (state.champ.stage >= RIVALS.length && idx === RIVALS.length - 1);
+          const row = document.createElement("div");
+          row.className = "champ-rung" + (beaten ? " beaten" : (isCurrent ? " current" : " locked"));
+          row.innerHTML = `
+            <div class="champ-info">
+              <img class="champ-pen-thumb" src="pens/${r.penId}.png" alt="${pen.name}" />
+              <div>
+                <div class="champ-title">${r.stage}. ${r.title} ${r.name}</div>
+                <div class="champ-sub">Wields &amp; drops: ${pen.name}</div>
+              </div>
+            </div>
+            ${beaten ? `<span class="champ-badge won">Beaten &check;</span>`
+              : (isCurrent ? `<button class="champ-badge next">Challenge!</button>`
+              : `<span class="champ-badge lock">Locked</span>`)}
+          `;
+          const btn = row.querySelector("button.next");
+          if (btn) {
+            btn.onclick = () => {
+              state.mode = "champ";
+              document.getElementById("champModal").classList.remove("show");
+              resetRound();
+            };
+          }
+          list.appendChild(row);
+        });
+      }
+
+      document.getElementById("btnChamp").addEventListener("click", () => {
+        renderChampLadder();
+        document.getElementById("champModal").classList.add("show");
+      });
+      document.getElementById("btnResetLadder").addEventListener("click", () => {
+        state.champ = { stage: 0, unlocked: ["reynolds045"] };
+        state.p1PenId = "reynolds045";
+        saveChampProgress();
+        renderChampLadder();
+        resetRound();
+      });
+      document.getElementById("btnPens").addEventListener("click", () => {
+        renderPenGrid();
+        document.getElementById("pensModal").classList.add("show");
+      });
+      document.getElementById("btnReset").addEventListener("click", resetRound);
+      document.getElementById("btnPlayAgain").addEventListener("click", resetRound);
+      document.getElementById("btnMode").addEventListener("click", () => {
+        const order = ["champ", "ai", "local"];
+        state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
+        state.scores = [0, 0];
+        resetRound();
+      });
+      document.getElementById("btnSound").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        document.getElementById("btnSound").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
+      });
+      document.querySelectorAll("[data-close]").forEach(btn => {
+        btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.remove("show"));
+      });
+
+      resetRound();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
+
