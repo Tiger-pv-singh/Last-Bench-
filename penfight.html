@@ -811,6 +811,14 @@
         }
       }
 
+      function distPointToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax, dy = by - ay;
+        const len2 = dx * dx + dy * dy;
+        if (len2 <= 1e-6) return Math.hypot(px - ax, py - ay);
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      }
+
       function isOnDesk(x, y) {
         return x >= DESK.x && x <= DESK.x + DESK.w && y >= DESK.y && y <= DESK.y + DESK.h;
       }
@@ -877,11 +885,12 @@
                 }
               }
 
-              // Power-up pickup check (stackable!)
+              // Power-up pickup check (stackable — checks entire pen body!)
               if (state.powerUpsEnabled && state.phase === "duel") {
+                const ep = getEndpoints(p);
                 for (let pi = state.powerUps.length - 1; pi >= 0; pi--) {
                   const pu = state.powerUps[pi];
-                  if (Math.hypot(p.x - pu.x, p.y - pu.y) < p.radius + pu.r + 14) {
+                  if (distPointToSegment(pu.x, pu.y, ep.ax, ep.ay, ep.bx, ep.by) < p.radius + pu.r + 6) {
                     p.buffs[pu.id] = (p.buffs[pu.id] || 0) + 1;
                     p.mass = p.baseMass * Math.pow(1.6, p.buffs.heavy);
                     p.power = p.basePower * Math.pow(1.35, p.buffs.turbo);
@@ -891,10 +900,10 @@
                     state.powerUps.splice(pi, 1);
                   }
                 }
-                // Debuff check (Oil Slick & Turn Skip Trap)
+                // Debuff check (Oil Slick & Turn Skip Trap — checks entire pen body!)
                 for (let di = state.debuffs.length - 1; di >= 0; di--) {
                   const db = state.debuffs[di];
-                  if (Math.hypot(p.x - db.x, p.y - db.y) < p.radius + db.r + 8) {
+                  if (distPointToSegment(db.x, db.y, ep.ax, ep.ay, ep.bx, ep.by) < p.radius + db.r + 4) {
                     if (db.id === "oil") {
                       if (Math.hypot(p.vx, p.vy) > 0.4) {
                         p.vx *= 1.045; p.vy *= 1.045; p.omega += (Math.random() - 0.5) * 0.04;
