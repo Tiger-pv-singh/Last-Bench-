@@ -26,6 +26,8 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
     html, body {
+      width: 100%;
+      max-width: 100%;
       height: 100%;
       overflow: hidden;
       background: radial-gradient(circle at 50% 28%, #3c3229 0%, #221b15 68%, #15100c 100%);
@@ -40,6 +42,9 @@
     .wrap {
       position: fixed;
       inset: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow: hidden;
       z-index: 10;
       display: flex;
       flex-direction: column;
@@ -239,6 +244,7 @@
       border: 2px solid var(--ink-3);
       box-shadow: 0 4px 12px rgba(0,0,0,0.35);
       pointer-events: none;
+      white-space: nowrap;
       transition: background 0.2s, color 0.2s, border-color 0.2s;
     }
     .teacher-pill.looking {
@@ -248,6 +254,26 @@
       animation: pulseWarn 0.6s ease-in-out infinite alternate;
     }
     @keyframes pulseWarn { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+
+    @media (max-width: 720px) {
+      .wrap { padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+      .topbar { gap: 4px; max-width: 100%; min-width: 0; }
+      .brand-slip { padding: 4px 9px 5px; gap: 6px; }
+      .brand-title { font-size: 17px; }
+      .brand-sub { font-size: 10px; padding: 1px 4px; }
+      .hud-actions { gap: 4px; width: 100%; max-width: 100%; min-width: 0; justify-content: center; flex-wrap: wrap; }
+      .desk-btn { font-size: 11.5px; padding: 5px 7px 6px; }
+      .desk-btn.primary { font-size: 11px; padding: 6px 9px; }
+      .teacher-pill { top: auto; bottom: 148px; font-size: 11.5px; padding: 3px 9px; }
+      .power-pill { top: auto; bottom: 178px; font-size: 14px; }
+      .bottom-hud { gap: 4px; max-width: 100%; min-width: 0; }
+      .score-slip { width: 100%; max-width: 100%; min-width: 0; justify-content: center; font-size: 12.5px; padding: 4px 8px; gap: 6px; flex-wrap: wrap; }
+      .toggles-strip { width: 100%; max-width: 100%; min-width: 0; flex-wrap: wrap; justify-content: center; gap: 4px; overflow: visible; }
+      .mini-btn { flex: 0 0 auto; font-size: 11px; padding: 4px 7px; }
+      .coach-slip { width: 100%; max-width: 100%; min-width: 0; font-size: 12px; padding: 4px 8px; white-space: normal; }
+      .modal-card { padding: 14px 16px; }
+      .pen-grid { grid-template-columns: 1fr; }
+    }
 
     .speech-bubble {
       position: fixed;
@@ -653,8 +679,17 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color("#231c16");
 
-      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 10, 3000);
-      camera.position.set(0, 560, 440);
+      function getTargetCamPos() {
+        const flipSign = state.deskFlipped ? -1 : 1;
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        const mobileScale = aspect < 1.15 ? Math.min(3.55, 1.62 / aspect) : 1.0;
+        return state.viewMode === "3d"
+          ? new THREE.Vector3(0, 560 * mobileScale, 440 * mobileScale * flipSign)
+          : new THREE.Vector3(0, 740 * mobileScale, 2 * flipSign);
+      }
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 10, 4000);
+      camera.position.copy(getTargetCamPos());
       camera.lookAt(0, 0, 15);
 
       // 3-Point Classroom Studio Lighting
@@ -1683,12 +1718,9 @@
         // Opening rail visibility
         railLine.visible = state.phase === "duel" && state.turnCount <= 2;
 
-        // Smooth camera interpolation (3D vs Top View + Flip Desk 180°)
+        // Smooth camera interpolation (3D vs Top View + Flip Desk 180° + Mobile Portrait Zoom-Out)
         const flipSign = state.deskFlipped ? -1 : 1;
-        const targetPos = state.viewMode === "3d"
-          ? new THREE.Vector3(0, 560, 440 * flipSign)
-          : new THREE.Vector3(0, 740, 2 * flipSign);
-        camera.position.lerp(targetPos, 0.12);
+        camera.position.lerp(getTargetCamPos(), 0.14);
         camera.lookAt(0, 0, state.viewMode === "3d" ? 15 * flipSign : 0);
 
         renderer.render(scene, camera);
@@ -1715,26 +1747,34 @@
       host.addEventListener("pointerdown", (e) => {
         if (state.moving || state.gameOver) return;
         if (state.mode !== "local" && state.turn === 1) return;
+        e.preventDefault();
         const pt = toDeskWorld(e);
         const activePen = state.pens[state.turn];
         if (!activePen || activePen.falling) return;
-        if (Math.hypot(pt.x - activePen.x, pt.y - activePen.y) <= activePen.length * 0.72) {
+        const grabRadius = Math.max(activePen.length * 0.85, 125);
+        if (Math.hypot(pt.x - activePen.x, pt.y - activePen.y) <= grabRadius) {
+          try { host.setPointerCapture(e.pointerId); } catch {}
           state.drag = { pen: activePen, curX: pt.x, curY: pt.y };
         }
-      });
+      }, { passive: false });
+
+      function getMaxPull() {
+        return window.innerWidth < 720 ? 105 : 150;
+      }
 
       window.addEventListener("pointermove", (e) => {
         if (!state.drag) return;
         const pt = toDeskWorld(e);
         state.drag.curX = pt.x; state.drag.curY = pt.y;
         const dx = state.drag.pen.x - pt.x, dy = state.drag.pen.y - pt.y;
-        const dist = Math.min(150, Math.hypot(dx, dy));
-        if (dist >= 12) {
-          const pct = Math.round((dist / 150) * 100);
+        const maxPull = getMaxPull();
+        const dist = Math.min(maxPull, Math.hypot(dx, dy));
+        if (dist >= 10) {
+          const pct = Math.round((dist / maxPull) * 100);
           powerPill.textContent = `${state.shotMode === "shove" ? "SHOVE" : "FLICK"} ${pct}%`;
           powerPill.classList.add("show");
           const ang = Math.atan2(dy, dx);
-          const len = dist * 1.15;
+          const len = (dist / maxPull) * 165;
           aimGroup.visible = true;
           aimGroup.position.set(state.drag.pen.x, 14, state.drag.pen.y);
           aimGroup.rotation.y = -ang;
@@ -1755,21 +1795,23 @@
         powerPill.classList.remove("show");
 
         const dx = pen.x - curX, dy = pen.y - curY;
-        const dist = Math.min(150, Math.hypot(dx, dy));
-        if (dist < 12) return;
+        const maxPull = getMaxPull();
+        const dist = Math.min(maxPull, Math.hypot(dx, dy));
+        if (dist < 10) return;
 
         const isShove = state.shotMode === "shove";
         const baseF = isShove ? 16.5 : 21.5;
         let stealthMult = 1.0;
         if (state.teacherLooking) { showBubble("Teacher almost caught you!"); }
         else if (state.stealthBonus) { stealthMult = 1.1; state.stealthBonus = false; teacherPill.textContent = "🔔 Teacher: Back Turned"; }
-        const force = (dist / 150) * baseF * pen.power * stealthMult;
+        const ratio = dist / maxPull;
+        const force = ratio * baseF * pen.power * stealthMult;
         const speed = Math.min(26, force / pen.mass);
         const ang = Math.atan2(dy, dx);
         pen.vx = Math.cos(ang) * speed; pen.vy = Math.sin(ang) * speed;
         pen.omega = state.spinMode !== 0
-          ? state.spinMode * (isShove ? 0.08 : 0.22) * (dist / 150)
-          : ((Math.random() - 0.5) * (isShove ? 0.04 : 0.12)) * (dist / 150);
+          ? state.spinMode * (isShove ? 0.08 : 0.22) * ratio
+          : ((Math.random() - 0.5) * (isShove ? 0.04 : 0.12)) * ratio;
         if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower * Math.pow(1.35, pen.buffs.turbo); }
         state.turnCount++; state.moving = true; sfx.flick();
         setCoach(isShove ? "Steady shove!" : "Nice flick!");
