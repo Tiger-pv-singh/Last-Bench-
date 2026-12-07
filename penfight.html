@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --ink: #24428f;
@@ -430,6 +431,7 @@
       <div class="hud-actions">
         <a class="desk-btn" href="index.html" title="Go to Chopsticks Game">&larr; Chopsticks</a>
         <button class="desk-btn" id="btnMode">Championship</button>
+        <button class="desk-btn" id="btnOnline">Online 1v1</button>
         <button class="desk-btn" id="btnChamp">Rivals</button>
         <button class="desk-btn" id="btnPens">Pens</button>
         <button class="desk-btn" id="btnCustomize">Customize</button>
@@ -499,6 +501,37 @@
       <div style="display:flex;justify-content:space-between;gap:8px;">
         <button class="desk-btn" id="btnResetCustom">Clear All</button>
         <button class="desk-btn primary" data-close="customModal">Apply &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online 1v1 Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="slip modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Online 1v1 &mdash; Room Code</h2>
+        <button class="close-x" data-close="onlineModal">&times;</button>
+      </div>
+      <p id="onlineStatus" style="font-size:15px;color:var(--ink-2);margin-bottom:12px;">Host a room or enter a friend's 4-letter code to duel peer-to-peer.</p>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;border:1.5px dashed var(--ink-3);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-family:var(--stamp);font-size:14px;color:var(--ink);">HOST A ROOM</div>
+            <div id="roomCodeDisplay" style="font-family:var(--stamp);font-size:24px;letter-spacing:0.14em;color:var(--red);">----</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="desk-btn primary" id="btnHostRoom">Create Code</button>
+            <button class="desk-btn" id="btnCopyCode" style="display:none;">Copy</button>
+          </div>
+        </div>
+        <div style="padding:10px 12px;border:1.5px dashed var(--ink-3);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <input id="roomCodeInput" maxlength="6" placeholder="ENTER CODE" style="font-family:var(--stamp);font-size:18px;letter-spacing:0.12em;text-transform:uppercase;padding:6px 10px;width:140px;border:2px solid var(--ink-3);border-radius:4px;background:var(--paper-hi);color:var(--ink);outline:none;" />
+          <button class="desk-btn primary" id="btnJoinRoom">Join Room</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;">
+        <button class="desk-btn" id="btnLeaveOnline" style="display:none;color:var(--red);">Leave Room</button>
+        <button class="desk-btn" data-close="onlineModal" style="margin-left:auto;">Close</button>
       </div>
     </div>
   </div>
@@ -635,7 +668,7 @@
 
       const savedChamp = loadChampProgress();
       const state = {
-        mode: "champ", // "champ" | "ai" | "local"
+        mode: "champ", // "champ" | "ai" | "local" | "online"
         phase: "duel", // "duel" | "tiebreak"
         shotMode: "flick", // "flick" | "shove"
         viewMode: "3d",    // "3d" | "top"
@@ -666,6 +699,164 @@
         aiTimer: null,
         pens: []
       };
+
+      // --- Online 1v1 PeerJS State & Helpers ---
+      const net = { peer: null, conn: null, role: null, myIdx: 0, roomCode: "", connected: false };
+      let penPickSlot = 0; // 0 = P1, 1 = P2 in Pass & Play
+      const setOnlineUI = (statusTxt, showLeave = false) => {
+        const el = document.getElementById("onlineStatus");
+        if (el) el.textContent = statusTxt;
+        const lv = document.getElementById("btnLeaveOnline");
+        if (lv) lv.style.display = showLeave ? "inline-flex" : "none";
+        const ob = document.getElementById("btnOnline");
+        if (ob) ob.textContent = net.connected ? `Room: ${net.roomCode}` : "Online 1v1";
+      };
+      const sendNet = (msg) => {
+        if (net.conn && net.conn.open) {
+          try { net.conn.send(msg); } catch {}
+        }
+      };
+      const makeRoomCode = () => {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let s = "";
+        for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      };
+      const closePeer = () => {
+        if (net.conn) { try { net.conn.close(); } catch {} net.conn = null; }
+        if (net.peer) { try { net.peer.destroy(); } catch {} net.peer = null; }
+        net.connected = false; net.role = null; net.myIdx = 0; net.roomCode = "";
+        setOnlineUI("Host a room or enter a friend's 4-letter code to duel peer-to-peer.", false);
+      };
+      const wireConn = (conn, role) => {
+        net.conn = conn; net.role = role; net.myIdx = role === "host" ? 0 : 1;
+        conn.on("open", () => {
+          net.connected = true;
+          state.mode = "online";
+          state.scores = [0, 0];
+          state.deskFlipped = (net.myIdx === 1);
+          setOnlineUI(`Connected to room ${net.roomCode} as ${role === "host" ? "Host (P1)" : "Guest (P2)"}!`, true);
+          document.getElementById("onlineModal").classList.remove("show");
+          if (role === "host") {
+            resetRound();
+          } else {
+            updateHUD();
+            setCoach("Connected! Waiting for Host to start round...");
+          }
+        });
+        conn.on("data", handleNetMsg);
+        conn.on("close", () => {
+          net.connected = false;
+          setOnlineUI("Opponent disconnected.", false);
+          if (state.mode === "online") setCoach("Opponent disconnected! Click Online 1v1 to reconnect.");
+        });
+        conn.on("error", () => {
+          setOnlineUI("Connection error — try creating a new code.", false);
+        });
+      };
+      const hostOnlineRoom = () => {
+        if (typeof Peer === "undefined") { setOnlineUI("PeerJS failed to load — check your internet connection.", false); return; }
+        closePeer();
+        const code = makeRoomCode();
+        net.roomCode = code;
+        document.getElementById("roomCodeDisplay").textContent = code;
+        document.getElementById("btnCopyCode").style.display = "inline-flex";
+        setOnlineUI("Creating room...", false);
+        const peer = new Peer("lastbench-pf-" + code, { debug: 0 });
+        net.peer = peer;
+        peer.on("open", () => setOnlineUI(`Room ${code} ready! Waiting for friend to join...`, true));
+        peer.on("connection", (conn) => wireConn(conn, "host"));
+        peer.on("error", (err) => setOnlineUI(`Room error (${err.type || "network"}). Try again.`, false));
+      };
+      const joinOnlineRoom = (rawCode) => {
+        if (typeof Peer === "undefined") { setOnlineUI("PeerJS failed to load — check your internet connection.", false); return; }
+        const code = (rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code.length < 3) { setOnlineUI("Enter the 4-letter room code from your friend.", false); return; }
+        closePeer();
+        net.roomCode = code;
+        setOnlineUI(`Connecting to room ${code}...`, true);
+        const peer = new Peer(undefined, { debug: 0 });
+        net.peer = peer;
+        peer.on("open", () => {
+          const conn = peer.connect("lastbench-pf-" + code, { reliable: true });
+          wireConn(conn, "guest");
+        });
+        peer.on("error", (err) => setOnlineUI(`Could not join ${code} (${err.type || "not found"}).`, false));
+      };
+      function serializePens() {
+        return state.pens.map(p => ({
+          x: p.x, y: p.y, ang: p.ang, vx: p.vx, vy: p.vy, omega: p.omega,
+          falling: p.falling, offDesk: p.offDesk, posY: p.posY, vy3d: p.vy3d,
+          skipTurns: p.skipTurns, power: p.power, mass: p.mass,
+          buffs: { ...p.buffs }
+        }));
+      }
+      function sendHostInit() {
+        if (state.mode !== "online" || net.role !== "host" || !net.connected) return;
+        sendNet({
+          type: "init",
+          p1PenId: state.p1PenId, p2PenId: state.p2PenId,
+          powerUpsEnabled: state.powerUpsEnabled, obstaclesEnabled: state.obstaclesEnabled,
+          obstacles: state.obstacles, powerUps: state.powerUps, debuffs: state.debuffs, puddles: state.puddles,
+          scores: state.scores
+        });
+      }
+      function handleNetMsg(msg) {
+        if (!msg || !msg.type) return;
+        if (msg.type === "init") {
+          while (fxGroup.children.length) fxGroup.remove(fxGroup.children[0]);
+          state.mode = "online"; state.phase = "duel"; state.tieShots = [false, false]; state.turnCount = 0;
+          state.p1PenId = msg.p1PenId; state.p2PenId = msg.p2PenId;
+          state.powerUpsEnabled = msg.powerUpsEnabled; state.obstaclesEnabled = msg.obstaclesEnabled;
+          state.obstacles = msg.obstacles || []; state.powerUps = msg.powerUps || [];
+          state.debuffs = msg.debuffs || []; state.puddles = msg.puddles || [];
+          state.inkMarks = []; state.sparks = []; state.scores = msg.scores || state.scores;
+          state.pens = [
+            createPenInstance(state.p1PenId, 0, HALF_H - 115, -0.06, 0),
+            createPenInstance(state.p2PenId, 0, -HALF_H + 115, Math.PI + 0.06, 1)
+          ];
+          state.turn = 0; state.moving = false; state.gameOver = false; state.drag = null;
+          state.deskFlipped = (net.myIdx === 1);
+          document.getElementById("victoryModal").classList.remove("show");
+          document.getElementById("btnInspectNext").style.display = "none";
+          redrawDeskTexture(); rebuildDynamicMeshes(); rebuildItemsAndObstacles(); updateHUD();
+          setCoach(net.myIdx === 0 ? "Your turn — drag back from your pen!" : "Online match started! Host's turn first.");
+        } else if (msg.type === "pen" && net.role === "host") {
+          state.p2PenId = msg.penId;
+          resetRound();
+        } else if (msg.type === "rematch" && net.role === "host") {
+          resetRound();
+        } else if (msg.type === "shot") {
+          const p = state.pens[msg.penIdx];
+          if (!p) return;
+          p.x = msg.x; p.y = msg.y; p.ang = msg.ang;
+          p.vx = msg.vx; p.vy = msg.vy; p.omega = msg.omega;
+          if (msg.turboUsed && p.buffs.turbo > 0) { p.buffs.turbo--; p.power = p.basePower * Math.pow(1.35, p.buffs.turbo); }
+          state.turnCount++; state.moving = true; sfx.flick();
+          setCoach(msg.isShove ? "Opponent shoved!" : "Opponent flicked!");
+        } else if (msg.type === "tiebreak") {
+          startTiebreaker(msg.text);
+        } else if (msg.type === "sync" && net.role === "guest") {
+          state.moving = false;
+          state.phase = msg.phase; state.tieShots = msg.tieShots; state.turn = msg.turn;
+          state.scores = msg.scores; state.powerUps = msg.powerUps; state.debuffs = msg.debuffs; state.puddles = msg.puddles;
+          msg.pens.forEach((sp, i) => {
+            const p = state.pens[i];
+            if (!p) return;
+            Object.assign(p, sp);
+            p.buffs = { ...sp.buffs };
+          });
+          rebuildItemsAndObstacles(); updateHUD();
+          if (msg.gameOver) {
+            handleRoundWin(msg.winner, msg.customStamp, msg.customSub);
+          } else {
+            setCoach(`${msg.skipMsg || ""}${state.turn === net.myIdx ? "Your turn — drag back from your pen!" : "Opponent's turn..."}`);
+          }
+        } else if (msg.type === "emote") {
+          showBubble(`Rival: ${msg.text}`);
+          sfx.pick && sfx.pick();
+        }
+      }
 
       // --- Three.js 3D Scene Setup ---
       const host = document.getElementById("glHost");
@@ -1267,6 +1458,8 @@
         ] : [];
 
         state.turn = 0; state.moving = false; state.gameOver = false; state.drag = null;
+        if (state.mode === "local") state.deskFlipped = false;
+        if (state.mode === "online") state.deskFlipped = (net.myIdx === 1);
         redrawDeskTexture();
         rebuildDynamicMeshes();
         if (state.powerUpsEnabled) spawnPowerUp();
@@ -1274,9 +1467,14 @@
         document.getElementById("victoryModal").classList.remove("show");
         document.getElementById("btnInspectNext").style.display = "none";
         updateHUD();
+        if (state.mode === "online") sendHostInit();
         if (state.mode === "champ") {
           const r = currentRival();
           setCoach(`Stage ${r.stage}/6: ${r.title} ${r.name} (${r.abilityName}) — No 1st-round outs!`);
+        } else if (state.mode === "local") {
+          setCoach("Pass & Play: Player 1's turn — camera auto-flips after each shot!");
+        } else if (state.mode === "online") {
+          setCoach(net.myIdx === 0 ? "Online 1v1: Your turn — drag back to flick!" : "Online 1v1: Waiting for Host...");
         } else {
           setCoach("Opening round: amber rail protects edges! Drag back to flick.");
         }
@@ -1292,6 +1490,8 @@
           createPenInstance(state.p2PenId, -HALF_W + 115, -75, 0, 1)
         ];
         state.turn = 0; state.moving = false; state.gameOver = false; state.drag = null;
+        if (state.mode === "local") state.deskFlipped = false;
+        if (state.mode === "online") state.deskFlipped = (net.myIdx === 1);
         redrawDeskTexture();
         rebuildDynamicMeshes();
         rebuildItemsAndObstacles();
@@ -1303,10 +1503,17 @@
       function updateHUD() {
         const p1 = PENS.find(p => p.id === state.p1PenId);
         const p2 = PENS.find(p => p.id === state.p2PenId);
-        document.getElementById("p1Score").textContent = `You (${p1.name}): ${state.scores[0]}`;
-        const oppLabel = state.mode === "champ" ? `${currentRival().name} (${p2.name})` : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`;
+        const p1Label = state.mode === "local" ? `P1 (${p1.name})` : (state.mode === "online" && net.myIdx === 1 ? `Host (${p1.name})` : `You (${p1.name})`);
+        document.getElementById("p1Score").textContent = `${p1Label}: ${state.scores[0]}`;
+        const oppLabel = state.mode === "champ"
+          ? `${currentRival().name} (${p2.name})`
+          : (state.mode === "online"
+              ? `${net.myIdx === 1 ? "You" : "Guest"} (${p2.name})`
+              : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`);
         document.getElementById("p2Score").textContent = `${oppLabel}: ${state.scores[1]}`;
-        document.getElementById("btnMode").textContent = state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/6)` : (state.mode === "ai" ? "Quick AI" : "2 Players");
+        document.getElementById("btnMode").textContent = state.mode === "champ"
+          ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/6)`
+          : (state.mode === "ai" ? "Quick AI" : (state.mode === "local" ? "Pass & Play" : "Online 1v1"));
         document.getElementById("btnShotMode").textContent = state.shotMode === "flick" ? "Shot: Flick" : "Shot: Shove";
         document.getElementById("btnView").textContent = state.viewMode === "3d" ? "View: 3D" : "View: Top";
         document.getElementById("btnPowerUps").textContent = `Power-Ups: ${state.powerUpsEnabled ? "On" : "Off"}`;
@@ -1350,10 +1557,15 @@
 
       function handleRoundWin(winner, customStamp, customSub) {
         state.gameOver = true;
-        state.scores[winner]++;
+        if (state.mode !== "online" || net.role === "host") state.scores[winner]++;
         sfx.win();
-        let stamp = customStamp || (winner === 0 ? "YOU WIN!" : (state.mode === "local" ? "P2 WINS!" : "RIVAL WINS!"));
-        let sub = customSub || (winner === 0 ? "You knocked the rival off the 3D desk!" : "Your pen fell off the desk!");
+        const myWon = state.mode === "online" ? (winner === net.myIdx) : (winner === 0);
+        let stamp = customStamp || (state.mode === "local"
+          ? (winner === 0 ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!")
+          : (myWon ? "YOU WIN!" : (state.mode === "online" ? "OPPONENT WINS!" : "RIVAL WINS!")));
+        let sub = customSub || (state.mode === "local"
+          ? (winner === 0 ? "Player 2 fell off the desk!" : "Player 1 fell off the desk!")
+          : (myWon ? "You knocked the rival off the 3D desk!" : "Your pen fell off the desk!"));
 
         if (state.mode === "champ" && winner === 0) {
           const r = currentRival(), wonPen = PENS.find(p => p.id === r.penId);
@@ -1583,12 +1795,21 @@
         // Turn transition & fixed Skip Turn logic
         if (state.moving && !anyMoving && !state.gameOver) {
           state.moving = false;
+          if (state.mode === "online" && net.role === "guest") {
+            setCoach("Syncing with host...");
+            return;
+          }
           const p0Out = a.offDesk || a.falling, p1Out = b.offDesk || b.falling;
 
           if (state.phase === "tiebreak") {
             state.tieShots[state.turn] = true;
             if (state.tieShots[0] && state.tieShots[1]) {
-              if (p0Out && p1Out) { startTiebreaker("Both overshot! Re-flick from the left!"); return; }
+              if (p0Out && p1Out) {
+                const msg = "Both overshot! Re-flick from the left!";
+                startTiebreaker(msg);
+                if (state.mode === "online") sendNet({ type: "tiebreak", text: msg });
+                return;
+              }
               let winner, sub;
               if (p1Out && !p0Out) { winner = 0; sub = "Rival overshot — you win the tiebreaker!"; }
               else if (p0Out && !p1Out) { winner = 1; sub = "You overshot — Rival wins the tiebreaker!"; }
@@ -1597,21 +1818,36 @@
                 winner = d0 <= d1 ? 0 : 1;
                 sub = `Closest to the edge! (${d0}px vs ${d1}px)`;
               }
-              handleRoundWin(winner, winner === 0 ? "CLOSEST WIN!" : "RIVAL CLOSER!", sub);
+              const stamp = winner === 0 ? "CLOSEST WIN!" : (state.mode === "local" ? "P2 CLOSER!" : "RIVAL CLOSER!");
+              handleRoundWin(winner, stamp, sub);
+              if (state.mode === "online") sendNet({ type: "sync", pens: serializePens(), powerUps: state.powerUps, debuffs: state.debuffs, puddles: state.puddles, turn: state.turn, phase: state.phase, tieShots: state.tieShots, scores: state.scores, gameOver: true, winner, customStamp: stamp, customSub: sub });
               return;
             }
             state.turn = 1 - state.turn;
-            if (state.mode !== "local" && state.turn === 1) {
+            if (state.mode === "local") state.deskFlipped = (state.turn === 1);
+            if ((state.mode === "champ" || state.mode === "ai") && state.turn === 1) {
               setCoach("Tiebreaker: Rival is aiming for the right edge...");
               state.aiTimer = setTimeout(runAIFlick, 650);
+            } else if (state.mode === "online") {
+              sendNet({ type: "sync", pens: serializePens(), powerUps: state.powerUps, debuffs: state.debuffs, puddles: state.puddles, turn: state.turn, phase: state.phase, tieShots: state.tieShots, scores: state.scores, gameOver: false, skipMsg: "Tiebreaker: " });
+              setCoach(state.turn === 0 ? "Tiebreaker: Your turn!" : "Tiebreaker: Opponent's turn...");
             } else {
-              setCoach("Tiebreaker: Player 2 — flick closest to the right edge!");
+              setCoach(`Tiebreaker: Player ${state.turn + 1} — flick closest to the right edge!`);
             }
             return;
           }
 
-          if (p0Out && p1Out) { startTiebreaker(); return; }
-          if (p0Out || p1Out) { handleRoundWin(p1Out ? 0 : 1); return; }
+          if (p0Out && p1Out) {
+            startTiebreaker();
+            if (state.mode === "online") sendNet({ type: "tiebreak", text: "DOUBLE OUT! Both pens on left — flick closest to the right edge!" });
+            return;
+          }
+          if (p0Out || p1Out) {
+            const winner = p1Out ? 0 : 1;
+            handleRoundWin(winner);
+            if (state.mode === "online") sendNet({ type: "sync", pens: serializePens(), powerUps: state.powerUps, debuffs: state.debuffs, puddles: state.puddles, turn: state.turn, phase: state.phase, tieShots: state.tieShots, scores: state.scores, gameOver: true, winner });
+            return;
+          }
 
           if (state.powerUpsEnabled && Math.random() < 0.48) spawnPowerUp();
           state.turn = 1 - state.turn;
@@ -1619,17 +1855,26 @@
           let skipMsg = "";
           if (state.pens[state.turn].skipTurns > 0) {
             state.pens[state.turn].skipTurns--;
-            const who = state.turn === 0 ? "Your" : (state.mode === "champ" ? `${currentRival().name}'s` : "Rival's");
+            const who = state.turn === 0
+              ? (state.mode === "local" ? "Player 1's" : "Your")
+              : (state.mode === "champ" ? `${currentRival().name}'s` : (state.mode === "local" ? "Player 2's" : "Opponent's"));
             skipMsg = `${who} turn was SKIPPED! `;
             state.turn = 1 - state.turn;
           }
 
+          if (state.mode === "local") state.deskFlipped = (state.turn === 1);
+
           // Separate IF (not else-if!) so AI always moves when player turn is skipped!
-          if (state.mode !== "local" && state.turn === 1) {
+          if ((state.mode === "champ" || state.mode === "ai") && state.turn === 1) {
             setCoach(`${skipMsg}${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
             state.aiTimer = setTimeout(runAIFlick, 650);
+          } else if (state.mode === "online") {
+            sendNet({ type: "sync", pens: serializePens(), powerUps: state.powerUps, debuffs: state.debuffs, puddles: state.puddles, turn: state.turn, phase: state.phase, tieShots: state.tieShots, scores: state.scores, gameOver: false, skipMsg });
+            setCoach(`${skipMsg}${state.turn === 0 ? "Your turn — drag back from your pen!" : "Opponent's turn..."}`);
+          } else if (state.mode === "local") {
+            setCoach(`${skipMsg}Player ${state.turn + 1}'s turn — drag back to flick!`);
           } else {
-            setCoach(`${skipMsg}${state.turn === 0 ? "Your turn — drag back from your pen!" : "Player 2's turn!"}`);
+            setCoach(`${skipMsg}Your turn — drag back from your pen!`);
           }
         }
       }
@@ -1746,7 +1991,8 @@
 
       host.addEventListener("pointerdown", (e) => {
         if (state.moving || state.gameOver) return;
-        if (state.mode !== "local" && state.turn === 1) return;
+        if ((state.mode === "champ" || state.mode === "ai") && state.turn === 1) return;
+        if (state.mode === "online" && (!net.connected || state.turn !== net.myIdx)) return;
         e.preventDefault();
         const pt = toDeskWorld(e);
         const activePen = state.pens[state.turn];
@@ -1812,8 +2058,12 @@
         pen.omega = state.spinMode !== 0
           ? state.spinMode * (isShove ? 0.08 : 0.22) * ratio
           : ((Math.random() - 0.5) * (isShove ? 0.04 : 0.12)) * ratio;
-        if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower * Math.pow(1.35, pen.buffs.turbo); }
+        const turboUsed = pen.buffs.turbo > 0;
+        if (turboUsed) { pen.buffs.turbo--; pen.power = pen.basePower * Math.pow(1.35, pen.buffs.turbo); }
         state.turnCount++; state.moving = true; sfx.flick();
+        if (state.mode === "online") {
+          sendNet({ type: "shot", penIdx: state.turn, x: pen.x, y: pen.y, ang: pen.ang, vx: pen.vx, vy: pen.vy, omega: pen.omega, isShove, turboUsed });
+        }
         setCoach(isShove ? "Steady shove!" : "Nice flick!");
       });
 
@@ -1827,9 +2077,22 @@
       function renderPenGrid() {
         const grid = document.getElementById("penGrid");
         grid.innerHTML = "";
+        const activeSlot = state.mode === "local" ? penPickSlot : (state.mode === "online" && net.myIdx === 1 ? 1 : 0);
+        if (state.mode === "local") {
+          const bar = document.createElement("div");
+          bar.style.cssText = "grid-column:1/-1;display:flex;gap:8px;margin-bottom:4px;";
+          bar.innerHTML = `
+            <button class="desk-btn ${penPickSlot === 0 ? "primary" : ""}" id="pickP1Btn">Player 1 Pen</button>
+            <button class="desk-btn ${penPickSlot === 1 ? "primary" : ""}" id="pickP2Btn">Player 2 Pen</button>
+          `;
+          grid.appendChild(bar);
+          bar.querySelector("#pickP1Btn").onclick = () => { penPickSlot = 0; renderPenGrid(); };
+          bar.querySelector("#pickP2Btn").onclick = () => { penPickSlot = 1; renderPenGrid(); };
+        }
+        const curId = activeSlot === 1 ? state.p2PenId : state.p1PenId;
         PENS.forEach(p => {
           const card = document.createElement("div");
-          card.className = "pen-card" + (p.id === state.p1PenId ? " selected" : "");
+          card.className = "pen-card" + (p.id === curId ? " selected" : "");
           card.innerHTML = `
             <div style="height:38px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
               <img src="pens/${p.id}.png" alt="${p.name}" style="max-width:100%;max-height:34px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.35));" />
@@ -1839,9 +2102,15 @@
             <div class="pen-stats"><span>Mass: ${p.mass.toFixed(1)}</span><span>Force: ${p.power.toFixed(1)}</span></div>
           `;
           card.onclick = () => {
-            state.p1PenId = p.id;
+            if (activeSlot === 1) state.p2PenId = p.id;
+            else state.p1PenId = p.id;
             document.getElementById("pensModal").classList.remove("show");
-            resetRound();
+            if (state.mode === "online" && net.role === "guest") {
+              sendNet({ type: "pen", penId: p.id });
+              setCoach("Requested pen change — syncing with host...");
+            } else {
+              resetRound();
+            }
           };
           grid.appendChild(card);
         });
@@ -1901,23 +2170,62 @@
         state.champ = { stage: 0, unlocked: ["reynolds045"] }; state.selectedRivalIdx = 0; state.p1PenId = "reynolds045";
         saveChampProgress(); renderChampLadder(); resetRound();
       });
-      document.getElementById("btnPens").addEventListener("click", () => { renderPenGrid(); document.getElementById("pensModal").classList.add("show"); });
+      document.getElementById("btnPens").addEventListener("click", () => {
+        if (state.mode === "local") penPickSlot = state.turn === 1 ? 1 : 0;
+        renderPenGrid();
+        document.getElementById("pensModal").classList.add("show");
+      });
       document.getElementById("btnCustomize").addEventListener("click", () => { renderCustomGrid(); document.getElementById("customModal").classList.add("show"); });
       document.getElementById("btnResetCustom").addEventListener("click", () => { state.custom = { grip: "none", tip: "none", body: "none" }; saveCustom(); renderCustomGrid(); resetRound(); });
-      document.getElementById("btnReset").addEventListener("click", resetRound);
-      document.getElementById("btnPlayAgain").addEventListener("click", resetRound);
-      document.getElementById("btnInspectNext").addEventListener("click", resetRound);
+      const triggerNextRound = () => {
+        if (state.mode === "online" && net.role === "guest") {
+          sendNet({ type: "rematch" });
+          document.getElementById("victoryModal").classList.remove("show");
+          setCoach("Requested next round from host...");
+          return;
+        }
+        resetRound();
+      };
+      document.getElementById("btnReset").addEventListener("click", triggerNextRound);
+      document.getElementById("btnPlayAgain").addEventListener("click", triggerNextRound);
+      document.getElementById("btnInspectNext").addEventListener("click", triggerNextRound);
       document.getElementById("btnMode").addEventListener("click", () => {
         const order = ["champ", "ai", "local"];
         state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
-        state.scores = [0, 0]; resetRound();
+        state.scores = [0, 0];
+        if (state.mode !== "local") state.deskFlipped = false;
+        resetRound();
+      });
+      document.getElementById("btnOnline").addEventListener("click", () => {
+        document.getElementById("onlineModal").classList.add("show");
+      });
+      document.getElementById("btnHostRoom").addEventListener("click", hostOnlineRoom);
+      document.getElementById("btnCopyCode").addEventListener("click", () => {
+        if (!net.roomCode) return;
+        navigator.clipboard && navigator.clipboard.writeText(net.roomCode).catch(() => {});
+        const btn = document.getElementById("btnCopyCode");
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+      });
+      document.getElementById("btnJoinRoom").addEventListener("click", () => {
+        joinOnlineRoom(document.getElementById("roomCodeInput").value);
+      });
+      document.getElementById("roomCodeInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") joinOnlineRoom(e.target.value);
+      });
+      document.getElementById("btnLeaveOnline").addEventListener("click", () => {
+        closePeer();
+        if (state.mode === "online") { state.mode = "champ"; state.scores = [0, 0]; state.deskFlipped = false; resetRound(); }
+        document.getElementById("onlineModal").classList.remove("show");
       });
       document.getElementById("btnShotMode").addEventListener("click", () => { state.shotMode = state.shotMode === "flick" ? "shove" : "flick"; updateHUD(); });
       document.getElementById("btnView").addEventListener("click", () => { state.viewMode = state.viewMode === "3d" ? "top" : "3d"; updateHUD(); });
       document.getElementById("btnFlip").addEventListener("click", () => { state.deskFlipped = !state.deskFlipped; });
       document.getElementById("btnReact").addEventListener("click", () => { document.getElementById("emoteTray").classList.toggle("show"); });
       document.querySelectorAll("[data-emote]").forEach(b => b.addEventListener("click", () => {
-        showBubble(`You: ${b.getAttribute("data-emote")}`);
+        const em = b.getAttribute("data-emote");
+        showBubble(`You: ${em}`);
+        if (state.mode === "online") sendNet({ type: "emote", text: em });
         document.getElementById("emoteTray").classList.remove("show");
         sfx.pick && sfx.pick();
       }));
