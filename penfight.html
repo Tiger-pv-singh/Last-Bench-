@@ -206,7 +206,7 @@
     .power-pill {
       position: fixed;
       left: 50%;
-      top: 72px;
+      top: 102px;
       transform: translateX(-50%);
       z-index: 15;
       display: none;
@@ -221,6 +221,64 @@
       pointer-events: none;
     }
     .power-pill.show { display: block; }
+
+    /* Teacher Watch & Emote Speech Bubbles (from penfighting.in) */
+    .teacher-pill {
+      position: fixed;
+      left: 50%;
+      top: 60px;
+      transform: translateX(-50%);
+      z-index: 14;
+      font-family: var(--stamp);
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(244, 239, 224, 0.92);
+      color: var(--ink);
+      border: 2px solid var(--ink-3);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+      pointer-events: none;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .teacher-pill.looking {
+      background: #bf3b2b;
+      color: #fffaf0;
+      border-color: #fffaf0;
+      animation: pulseWarn 0.6s ease-in-out infinite alternate;
+    }
+    @keyframes pulseWarn { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+
+    .speech-bubble {
+      position: fixed;
+      left: 50%;
+      bottom: 128px;
+      transform: translateX(-50%) rotate(-1.5deg);
+      z-index: 16;
+      display: none;
+      font-family: var(--hand);
+      font-size: 20px;
+      padding: 6px 16px;
+      background: #fffaf0;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+    .speech-bubble.show { display: block; }
+
+    .emote-tray {
+      position: fixed;
+      left: 16px;
+      bottom: 84px;
+      z-index: 20;
+      display: none;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: 280px;
+    }
+    .emote-tray.show { display: flex; }
 
     /* Modals */
     .modal-backdrop {
@@ -326,6 +384,15 @@
   <div id="glHost"></div>
   <div class="vignette"></div>
   <div class="power-pill" id="powerPill">POWER 0%</div>
+  <div class="teacher-pill" id="teacherPill">🔔 Teacher: Back Turned</div>
+  <div class="speech-bubble" id="speechBubble"></div>
+  <div class="slip emote-tray" id="emoteTray">
+    <button class="desk-btn mini-btn" data-emote="😎 Watch this!">😎 Watch this!</button>
+    <button class="desk-btn mini-btn" data-emote="🪨 Too heavy!">🪨 Too heavy!</button>
+    <button class="desk-btn mini-btn" data-emote="💧 Splash!">💧 Splash!</button>
+    <button class="desk-btn mini-btn" data-emote="🔥 Clean shot!">🔥 Clean shot!</button>
+    <button class="desk-btn mini-btn" data-emote="😂 GG!">😂 GG!</button>
+  </div>
   <button class="desk-btn primary" id="btnInspectNext" style="position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:20;display:none;font-size:16px;padding:11px 22px;">Next Round &rarr;</button>
 
   <div class="wrap">
@@ -353,6 +420,8 @@
       <div class="toggles-strip">
         <button class="desk-btn mini-btn" id="btnShotMode" title="Switch Flick (F) or Shove (S)">Shot: Flick</button>
         <button class="desk-btn mini-btn" id="btnView" title="Switch 3D View or Top View (V)">View: 3D</button>
+        <button class="desk-btn mini-btn" id="btnFlip" title="Flip Desk Camera 180° (B)">Flip</button>
+        <button class="desk-btn mini-btn" id="btnReact" title="Send Emote">😊 React</button>
         <button class="desk-btn mini-btn" id="btnPowerUps">Power-Ups: On</button>
         <button class="desk-btn mini-btn" id="btnObstacles">Obstacles: Off</button>
         <button class="desk-btn mini-btn" id="btnSpin">Spin: Off</button>
@@ -544,6 +613,9 @@
         phase: "duel", // "duel" | "tiebreak"
         shotMode: "flick", // "flick" | "shove"
         viewMode: "3d",    // "3d" | "top"
+        deskFlipped: false,
+        teacherLooking: false,
+        stealthBonus: false,
         tieShots: [false, false],
         turn: 0,
         moving: false,
@@ -585,9 +657,10 @@
       camera.position.set(0, 560, 440);
       camera.lookAt(0, 0, 15);
 
-      const ambLight = new THREE.AmbientLight(0xfff1dc, 0.72);
-      scene.add(ambLight);
-      const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.15);
+      // 3-Point Classroom Studio Lighting
+      const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x3b2614, 0.85);
+      scene.add(hemiLight);
+      const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.25);
       dirLight.position.set(220, 620, 260);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(2048, 2048);
@@ -598,6 +671,9 @@
       dirLight.shadow.camera.top = 400;
       dirLight.shadow.camera.bottom = -400;
       scene.add(dirLight);
+      const rimLight = new THREE.DirectionalLight(0xa5c8ff, 0.55);
+      rimLight.position.set(-280, 320, -340);
+      scene.add(rimLight);
 
       // 3D Desk Texture (Wood Grain + Random Doodles + Safety Rail / Tiebreaker Line)
       const deskTexCanvas = document.createElement("canvas");
@@ -720,57 +796,221 @@
       scene.add(aimGroup);
 
       // --- Build True 3D Models for Pens & Water Bottle ---
+      // --- Realistic Procedural Barrel/Bottle Textures + Lathe 3D Models ---
+      const barrelTexCache = {};
+      function getBarrelTexture(pen) {
+        if (barrelTexCache[pen.id]) return barrelTexCache[pen.id];
+        const c = document.createElement("canvas");
+        c.width = 512; c.height = 256;
+        const cx = c.getContext("2d");
+
+        cx.fillStyle = pen.bodyColor;
+        cx.fillRect(0, 0, 512, 256);
+
+        // Subtle cylindrical sheen gradient across circumference (y)
+        const sheen = cx.createLinearGradient(0, 0, 0, 256);
+        sheen.addColorStop(0, "rgba(255,255,255,0.22)");
+        sheen.addColorStop(0.35, "rgba(255,255,255,0.0)");
+        sheen.addColorStop(0.75, "rgba(0,0,0,0.22)");
+        sheen.addColorStop(1, "rgba(255,255,255,0.12)");
+        cx.fillStyle = sheen;
+        cx.fillRect(0, 0, 512, 256);
+
+        if (pen.id === "reynolds045") {
+          // Smoky-blue translucent tip section + white printed body
+          cx.fillStyle = "#1f3e6e";
+          cx.fillRect(0, 0, 145, 256);
+          cx.fillStyle = "rgba(18,24,42,0.75)";
+          cx.fillRect(0, 96, 145, 64); // inner refill
+          cx.fillStyle = "#24428f";
+          cx.fillRect(245, 0, 24, 256);
+          cx.fillStyle = "#8a5a2b";
+          cx.font = "bold 22px Arial";
+          cx.fillText("045 REYNOLDS FINE", 170, 134);
+        } else if (pen.id === "pilotv5") {
+          cx.fillStyle = "#8ea3bd";
+          cx.fillRect(195, 0, 34, 256); // ink window ring
+          cx.fillStyle = "#111622";
+          cx.fillRect(202, 70, 20, 116);
+          cx.fillStyle = "#d9e1ec";
+          cx.fillRect(150, 0, 16, 256);
+          cx.fillStyle = "#ffffff";
+          cx.font = "bold 24px Arial";
+          cx.fillText("PILOT V5 Hi-Tecpoint", 175, 134);
+        } else if (pen.id === "fountain") {
+          cx.fillStyle = "#162d4d";
+          cx.fillRect(0, 0, 120, 256);
+          cx.fillStyle = "#cfd8e3";
+          cx.fillRect(120, 0, 10, 256);
+          cx.fillStyle = "#f4efe0";
+          cx.font = "bold 22px Georgia";
+          cx.fillText("PARKER BETA", 185, 134);
+        } else if (pen.id === "montex") {
+          // Silver metallic barrel + blue ribbed grip + Montex MegaTop print
+          cx.fillStyle = "#d5dbe3";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "#24428f";
+          cx.fillRect(60, 0, 105, 256); // blue grip
+          cx.fillStyle = "rgba(0,0,0,0.28)";
+          for (let x = 66; x < 160; x += 10) cx.fillRect(x, 0, 4, 256);
+          cx.fillStyle = "#bf3b2b";
+          cx.font = "bold 26px Georgia";
+          cx.fillText("Montex MegaTop", 205, 136);
+        } else if (pen.id === "trimax") {
+          cx.fillStyle = "#1c4a6e";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "rgba(255,255,255,0.28)";
+          for (let i = 0; i < 42; i++) {
+            cx.beginPath(); cx.arc(80 + (i * 37) % 360, (i * 53) % 256, 3.5, 0, Math.PI * 2); cx.fill();
+          }
+          cx.fillStyle = "#ffffff";
+          cx.font = "bold 26px Arial";
+          cx.fillText("TRIMAX 0.5", 175, 136);
+        } else if (pen.id === "cello") {
+          cx.fillStyle = "rgba(235, 245, 255, 0.85)";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "#24428f";
+          cx.fillRect(20, 105, 440, 44); // inner blue ink tube
+          cx.fillStyle = "#183075";
+          cx.font = "bold 24px Arial";
+          cx.fillText("CELLO GRIPPER", 175, 134);
+        } else if (pen.id === "addo") {
+          cx.fillStyle = "#1f4f9e";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "#cfd6e2";
+          cx.font = "bold 24px Arial";
+          cx.fillText("ADD GEL 2K", 210, 134);
+        } else if (pen.id === "uniball") {
+          cx.fillStyle = "#b7b9b2";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "#1b1d21";
+          cx.fillRect(140, 88, 170, 80);
+          cx.fillStyle = "#ffffff";
+          cx.font = "bold 22px Arial";
+          cx.fillText("uni-ball eye fine", 150, 134);
+        } else if (pen.id === "writometer") {
+          cx.fillStyle = "#5f646c";
+          cx.fillRect(0, 0, 512, 256);
+          cx.fillStyle = "#bf3b2b";
+          cx.fillRect(150, 92, 74, 40);
+          cx.fillStyle = "#ffffff";
+          cx.font = "bold 22px Arial";
+          cx.fillText("Flair Writo-meter", 155, 165);
+        } else if (pen.id === "waterbottle") {
+          cx.fillStyle = "#243d33";
+          cx.fillRect(0, 0, 512, 256);
+          // Brushed metallic vertical sheen
+          cx.fillStyle = "rgba(255,255,255,0.16)";
+          cx.fillRect(0, 35, 512, 34);
+          // MILTON vertical branding + SS 304 sticker
+          cx.save();
+          cx.translate(105, 128);
+          cx.rotate(-Math.PI / 2);
+          cx.fillStyle = "#d9e0e6";
+          cx.font = "bold 28px Arial";
+          cx.textAlign = "center";
+          cx.fillText("MILTON", 0, 8);
+          cx.restore();
+          cx.fillStyle = "#dce2e8";
+          cx.beginPath(); cx.arc(330, 85, 28, 0, Math.PI * 2); cx.fill();
+          cx.fillStyle = "#222"; cx.font = "bold 14px Arial"; cx.fillText("SS 304", 306, 90);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        barrelTexCache[pen.id] = tex;
+        return tex;
+      }
+
       function build3DPenMesh(pen) {
         const g = new THREE.Group();
         const L = pen.length;
         const R = pen.radius;
         const td = pen.tipDir || -1;
+        const tex = getBarrelTexture(pen);
 
         if (pen.id === "waterbottle") {
-          // 3D Milton Thermosteel Bottle
-          const bodyMat = new THREE.MeshStandardMaterial({ color: "#263d34", metalness: 0.55, roughness: 0.35 });
-          const steelMat = new THREE.MeshStandardMaterial({ color: "#cfd6e0", metalness: 0.82, roughness: 0.25 });
-          const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.96, L * 0.68, 24), bodyMat);
-          body.rotation.z = Math.PI / 2; body.position.x = -L * 0.08; body.castShadow = true;
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.9, L * 0.12, 24), steelMat);
-          base.rotation.z = Math.PI / 2; base.position.x = -L * 0.45; base.castShadow = true;
-          const neck = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.58, R * 0.96, L * 0.18, 24), bodyMat);
-          neck.rotation.z = Math.PI / 2; neck.position.x = L * 0.32; neck.castShadow = true;
-          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.56, R * 0.58, L * 0.14, 20), steelMat);
-          cap.rotation.z = Math.PI / 2; cap.position.x = L * 0.45; cap.castShadow = true;
-          g.add(body, base, neck, cap);
-        } else {
-          // 3D Pen Barrel, Cap, Clip & Conical Tip
-          const barrelMat = new THREE.MeshStandardMaterial({ color: pen.bodyColor, roughness: 0.35, metalness: 0.15 });
-          const capMat = new THREE.MeshStandardMaterial({ color: pen.capColor, roughness: 0.32, metalness: 0.2 });
-          const trimMat = new THREE.MeshStandardMaterial({ color: pen.trimColor, roughness: 0.28, metalness: 0.72 });
+          // Contoured LatheGeometry for Milton Thermosteel Bottle
+          const pts = [
+            new THREE.Vector2(0, -L * 0.50),
+            new THREE.Vector2(R * 0.88, -L * 0.50),
+            new THREE.Vector2(R * 0.98, -L * 0.42),
+            new THREE.Vector2(R, -L * 0.34),
+            new THREE.Vector2(R, L * 0.16),
+            new THREE.Vector2(R * 0.78, L * 0.30),
+            new THREE.Vector2(R * 0.54, L * 0.38),
+            new THREE.Vector2(R * 0.56, L * 0.49),
+            new THREE.Vector2(0, L * 0.50)
+          ];
+          const lathe = new THREE.Mesh(
+            new THREE.LatheGeometry(pts, 32),
+            new THREE.MeshPhysicalMaterial({ map: tex, metalness: 0.58, roughness: 0.28, clearcoat: 0.65 })
+          );
+          lathe.rotation.z = -Math.PI / 2;
+          lathe.castShadow = true;
+          g.add(lathe);
 
-          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.88, R * 0.88, L * 0.72, 18), barrelMat);
-          barrel.rotation.z = Math.PI / 2; barrel.castShadow = true;
+          // Brushed steel base & screw cap bands
+          const steelMat = new THREE.MeshPhysicalMaterial({ color: "#d5dce3", metalness: 0.88, roughness: 0.2, clearcoat: 0.4 });
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.97, R * 0.89, L * 0.11, 28), steelMat);
+          base.rotation.z = Math.PI / 2; base.position.x = -L * 0.44; base.castShadow = true;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.57, R * 0.58, L * 0.13, 28), steelMat);
+          cap.rotation.z = Math.PI / 2; cap.position.x = L * 0.43; cap.castShadow = true;
+          g.add(base, cap);
+        } else {
+          // Realistic 3D Pen with Textured Barrel, Fluted Cap, Arched Clip & Contoured Tip
+          const barrelMat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.28, metalness: 0.12, clearcoat: 0.72, clearcoatRoughness: 0.15 });
+          const capMat = new THREE.MeshPhysicalMaterial({ color: pen.capColor, roughness: 0.25, metalness: 0.18, clearcoat: 0.75 });
+          const trimMat = new THREE.MeshPhysicalMaterial({ color: pen.trimColor, roughness: 0.2, metalness: 0.85, clearcoat: 0.4 });
+
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.88, R * 0.88, L * 0.74, 24), barrelMat);
+          barrel.rotation.z = Math.PI / 2;
+          if (td > 0) barrel.rotation.y = Math.PI;
+          barrel.castShadow = true;
           g.add(barrel);
 
-          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.02, L * 0.34, 18), capMat);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.03, R * 0.98, L * 0.34, 24), capMat);
           cap.rotation.z = Math.PI / 2; cap.position.x = -td * L * 0.34; cap.castShadow = true;
           g.add(cap);
 
-          const clip = new THREE.Mesh(new THREE.BoxGeometry(L * 0.28, 3, 4.5), trimMat);
-          clip.position.set(-td * L * 0.31, R * 1.08, 0);
-          g.add(clip);
+          // End plug
+          const plug = new THREE.Mesh(new THREE.SphereGeometry(R * 0.96, 16, 12), capMat);
+          plug.scale.set(0.6, 1, 1);
+          plug.position.x = -td * L * 0.50;
+          g.add(plug);
 
-          const nose = new THREE.Mesh(new THREE.ConeGeometry(R * 0.86, L * 0.22, 18), trimMat);
+          // Arched realistic pocket clip
+          const clipArm = new THREE.Mesh(new THREE.BoxGeometry(L * 0.29, 3, 4.8), pen.id === "reynolds045" || pen.id === "cello" || pen.id === "addo" ? capMat : trimMat);
+          clipArm.position.set(-td * L * 0.30, R * 1.12, 0);
+          const clipFoot = new THREE.Mesh(new THREE.BoxGeometry(6, 5, 4.8), clipArm.material);
+          clipFoot.position.set(-td * L * 0.42, R * 0.98, 0);
+          g.add(clipArm, clipFoot);
+
+          // Contoured Lathe Nose Cone
+          const nosePts = [
+            new THREE.Vector2(R * 0.88, 0),
+            new THREE.Vector2(R * 0.56, L * 0.10),
+            new THREE.Vector2(R * 0.26, L * 0.19),
+            new THREE.Vector2(0, L * 0.23)
+          ];
+          const nose = new THREE.Mesh(new THREE.LatheGeometry(nosePts, 20), trimMat);
           nose.rotation.z = td > 0 ? -Math.PI / 2 : Math.PI / 2;
-          nose.position.x = td * L * 0.44;
+          nose.position.x = td * L * 0.36;
           nose.castShadow = true;
           g.add(nose);
 
-          const ball = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9 }));
-          ball.position.x = td * L * 0.55;
-          g.add(ball);
-
-          if (pen.id === "reynolds045") {
-            const band = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.91, R * 0.91, 14, 18), capMat);
-            band.rotation.z = Math.PI / 2; band.position.x = td * L * 0.05;
-            g.add(band);
+          if (pen.id === "fountain") {
+            // Flat sculpted metallic Fountain Pen Nib
+            const nib = new THREE.Mesh(new THREE.ConeGeometry(R * 0.45, 22, 4), trimMat);
+            nib.scale.set(1, 1, 0.25);
+            nib.rotation.z = td > 0 ? -Math.PI / 2 : Math.PI / 2;
+            nib.position.x = td * (L * 0.57);
+            g.add(nib);
+          } else {
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(2.3, 12, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.95, roughness: 0.1 }));
+            ball.position.x = td * L * 0.585;
+            g.add(ball);
           }
         }
 
@@ -1396,6 +1636,31 @@
         setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} flicked!`);
       }
 
+      const teacherPill = document.getElementById("teacherPill");
+      const speechBubble = document.getElementById("speechBubble");
+      let bubbleTimer = null;
+      function showBubble(txt) {
+        speechBubble.textContent = txt;
+        speechBubble.classList.add("show");
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => speechBubble.classList.remove("show"), 2000);
+      }
+
+      setInterval(() => {
+        if (state.gameOver || document.hidden) return;
+        if (!state.teacherLooking && Math.random() < 0.28) {
+          state.teacherLooking = true;
+          teacherPill.textContent = "👀 Teacher Looking! (Wait for Stealth +10%)";
+          teacherPill.classList.add("looking");
+          setTimeout(() => {
+            state.teacherLooking = false;
+            state.stealthBonus = true;
+            teacherPill.textContent = "🔔 Teacher Turned (+10% Stealth Ready!)";
+            teacherPill.classList.remove("looking");
+          }, 2400);
+        }
+      }, 6500);
+
       // --- Main 3D Render Loop ---
       function loop(now) {
         stepPhysics();
@@ -1418,10 +1683,13 @@
         // Opening rail visibility
         railLine.visible = state.phase === "duel" && state.turnCount <= 2;
 
-        // Smooth camera interpolation (3D vs Top View)
-        const targetPos = state.viewMode === "3d" ? new THREE.Vector3(0, 560, 440) : new THREE.Vector3(0, 740, 2);
+        // Smooth camera interpolation (3D vs Top View + Flip Desk 180°)
+        const flipSign = state.deskFlipped ? -1 : 1;
+        const targetPos = state.viewMode === "3d"
+          ? new THREE.Vector3(0, 560, 440 * flipSign)
+          : new THREE.Vector3(0, 740, 2 * flipSign);
         camera.position.lerp(targetPos, 0.12);
-        camera.lookAt(0, 0, state.viewMode === "3d" ? 15 : 0);
+        camera.lookAt(0, 0, state.viewMode === "3d" ? 15 * flipSign : 0);
 
         renderer.render(scene, camera);
         requestAnimationFrame(loop);
@@ -1492,7 +1760,10 @@
 
         const isShove = state.shotMode === "shove";
         const baseF = isShove ? 16.5 : 21.5;
-        const force = (dist / 150) * baseF * pen.power;
+        let stealthMult = 1.0;
+        if (state.teacherLooking) { showBubble("Teacher almost caught you!"); }
+        else if (state.stealthBonus) { stealthMult = 1.1; state.stealthBonus = false; teacherPill.textContent = "🔔 Teacher: Back Turned"; }
+        const force = (dist / 150) * baseF * pen.power * stealthMult;
         const speed = Math.min(26, force / pen.mass);
         const ang = Math.atan2(dy, dx);
         pen.vx = Math.cos(ang) * speed; pen.vy = Math.sin(ang) * speed;
@@ -1601,6 +1872,13 @@
       });
       document.getElementById("btnShotMode").addEventListener("click", () => { state.shotMode = state.shotMode === "flick" ? "shove" : "flick"; updateHUD(); });
       document.getElementById("btnView").addEventListener("click", () => { state.viewMode = state.viewMode === "3d" ? "top" : "3d"; updateHUD(); });
+      document.getElementById("btnFlip").addEventListener("click", () => { state.deskFlipped = !state.deskFlipped; });
+      document.getElementById("btnReact").addEventListener("click", () => { document.getElementById("emoteTray").classList.toggle("show"); });
+      document.querySelectorAll("[data-emote]").forEach(b => b.addEventListener("click", () => {
+        showBubble(`You: ${b.getAttribute("data-emote")}`);
+        document.getElementById("emoteTray").classList.remove("show");
+        sfx.pick && sfx.pick();
+      }));
       document.getElementById("btnPowerUps").addEventListener("click", () => {
         state.powerUpsEnabled = !state.powerUpsEnabled;
         if (!state.powerUpsEnabled) { state.powerUps = []; state.debuffs = []; rebuildItemsAndObstacles(); }
@@ -1627,6 +1905,7 @@
         if (k === "f") { state.shotMode = "flick"; updateHUD(); }
         else if (k === "s") { state.shotMode = "shove"; updateHUD(); }
         else if (k === "v") { state.viewMode = state.viewMode === "3d" ? "top" : "3d"; updateHUD(); }
+        else if (k === "b") { state.deskFlipped = !state.deskFlipped; }
         else if (k === "r") resetRound();
       });
 
