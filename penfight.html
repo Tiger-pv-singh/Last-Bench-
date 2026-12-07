@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Pen Fight 3D &middot; Last Bench Arena</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#24428f" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -697,16 +699,33 @@
         try { localStorage.setItem("pf_custom_v1", JSON.stringify(state.custom)); } catch {}
       }
 
+      const BADGE_DEFS = [
+        { id: "first_win",    icon: "🏆", name: "First Blood",      desc: "Win your first Pen Fight round" },
+        { id: "streak_5",     icon: "🔥", name: "5-Win Streak",     desc: "Win 5 Pen Fights in a row" },
+        { id: "speed_demon",  icon: "⚡", name: "Speed Demon",      desc: "Knock a rival off in ≤ 3 turns" },
+        { id: "boss_slayer",  icon: "🧴", name: "Boss Slayer",      desc: "Defeat Arjan's Bottle in Champ" },
+        { id: "survival_3",   icon: "🛡️", name: "Survivalist",      desc: "Reach Wave 3 in Survival" },
+        { id: "online_duel",  icon: "🌐", name: "Online Duelist",   desc: "Win an Online 1v1 match" },
+        { id: "chop_champ",   icon: "🖐️", name: "Chopsticks Champ", desc: "Clear all 5 Chopsticks Rivals" },
+        { id: "collector",    icon: "🎒", name: "Geometry Master",  desc: "Unlock 4+ pens in Champ" }
+      ];
       const STATS_KEY = "lastbench_stats_v1";
       function loadStats() {
         try {
           const s = JSON.parse(localStorage.getItem(STATS_KEY));
-          if (s && typeof s.pfWins === "number") return s;
+          if (s && typeof s.pfWins === "number") {
+            if (!Array.isArray(s.badges)) s.badges = [];
+            return s;
+          }
         } catch {}
-        return { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0 };
+        return { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0, badges: [] };
       }
       function saveStats() { try { localStorage.setItem(STATS_KEY, JSON.stringify(stats)); } catch {} }
       const stats = loadStats();
+      function unlockBadge(id) {
+        if (!Array.isArray(stats.badges)) stats.badges = [];
+        if (!stats.badges.includes(id)) stats.badges.push(id);
+      }
       function haptic(pattern) {
         if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} }
       }
@@ -1735,6 +1754,13 @@
           if (stats.pfStreak > stats.pfBestStreak) stats.pfBestStreak = stats.pfStreak;
           if (!stats.pfFastestKo || state.turnCount < stats.pfFastestKo) stats.pfFastestKo = Math.max(1, state.turnCount);
           if (state.mode === "survival" && state.survivalWave > stats.pfSurvivalBest) stats.pfSurvivalBest = state.survivalWave;
+          unlockBadge("first_win");
+          if (stats.pfStreak >= 5) unlockBadge("streak_5");
+          if (state.turnCount <= 3) unlockBadge("speed_demon");
+          if (state.mode === "online") unlockBadge("online_duel");
+          if (state.mode === "survival" && state.survivalWave >= 3) unlockBadge("survival_3");
+          if (state.mode === "champ" && currentRival().id === "waterbottle" || (state.mode === "champ" && state.champ.stage >= RIVALS.length - 1 && currentRival().penId === "waterbottle")) unlockBadge("boss_slayer");
+          if (state.champ.unlocked.length >= 4) unlockBadge("collector");
         } else if (state.mode !== "local") {
           stats.pfStreak = 0;
         }
@@ -2247,7 +2273,10 @@
         }
 
         renderer.render(scene, camera);
-        requestAnimationFrame(loop);
+        if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
+      requestAnimationFrame(loop);
       }
 
       // --- 3D Raycasted Slingshot Controls ---
@@ -2471,6 +2500,10 @@
       document.getElementById("btnPlayAgain").addEventListener("click", triggerNextRound);
       document.getElementById("btnInspectNext").addEventListener("click", triggerNextRound);
       function renderStatsModal() {
+        const latest = loadStats();
+        if (Array.isArray(latest.badges)) {
+          latest.badges.forEach(b => unlockBadge(b));
+        }
         const g = document.getElementById("statsGrid");
         if (!g) return;
         const cards = [
@@ -2479,14 +2512,23 @@
           { k: "Fastest KO", v: stats.pfFastestKo ? `${stats.pfFastestKo} turns` : "—" },
           { k: "Survival Best Wave", v: stats.pfSurvivalBest || "—" },
           { k: "Champ Stage", v: `${Math.min(state.champ.stage, RIVALS.length)} / 6` },
-          { k: "Chopsticks Wins", v: stats.chopWins || 0 }
+          { k: "Chopsticks Wins", v: latest.chopWins || stats.chopWins || 0 }
         ];
+        const badgesHtml = BADGE_DEFS.map(b => {
+          const got = stats.badges.includes(b.id);
+          return `
+            <div style="padding:8px 10px;border:1.5px solid ${got ? "#c4691a" : "var(--ink-3)"};border-radius:6px;background:${got ? "#fffaf0" : "var(--paper-hi)"};opacity:${got ? 1 : 0.55};">
+              <div style="font-family:var(--stamp);font-size:13.5px;color:${got ? "var(--red)" : "var(--ink)"};">${b.icon} ${b.name} ${got ? "✓" : "🔒"}</div>
+              <div style="font-size:12px;color:var(--ink-2);">${b.desc}</div>
+            </div>
+          `;
+        }).join("");
         g.innerHTML = cards.map(c => `
           <div style="padding:10px 12px;border:1.5px solid var(--ink-3);border-radius:6px;background:var(--paper-hi);">
             <div style="font-size:13px;color:var(--ink-2);">${c.k}</div>
             <div style="font-family:var(--stamp);font-size:22px;color:var(--ink);">${c.v}</div>
           </div>
-        `).join("");
+        `).join("") + `<div style="grid-column:1/-1;font-family:var(--stamp);font-size:15px;color:var(--ink);margin-top:6px;">Achievement Badges (${stats.badges.length}/${BADGE_DEFS.length})</div>` + badgesHtml;
       }
 
       document.getElementById("btnStats").addEventListener("click", () => {
@@ -2591,6 +2633,9 @@
         document.getElementById("roomCodeInput").value = urlRoom.toUpperCase();
         document.getElementById("onlineModal").classList.add("show");
         joinOnlineRoom(urlRoom);
+      }
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
       }
       requestAnimationFrame(loop);
     })();

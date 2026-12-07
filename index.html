@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Chopsticks &middot; 3D Last Bench Edition</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#24428f" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -915,6 +918,8 @@
       <div class="hud-actions">
         <a class="desk-btn" href="penfight.html" style="text-decoration:none;" title="Switch to Pen Fight">Play Pen Fight →</a>
         <button class="desk-btn" id="btnModeToggle">Vs AI (Sharp)</button>
+        <button class="desk-btn" id="btnOnline">Online 1v1</button>
+        <button class="desk-btn" id="btnChopRivals">Rivals</button>
         <button class="desk-btn" id="btnUndo" disabled title="Undo last turn (Z)">Undo</button>
         <button class="desk-btn" id="btnLog">Log</button>
         <button class="desk-btn" id="btnRulesModal">House Rules</button>
@@ -1080,6 +1085,53 @@
     </div>
   </div>
 
+  <!-- Chopsticks Rivals Ladder Modal -->
+  <div class="modal-backdrop" id="chopChampModal">
+    <div class="slip modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Chopsticks Challenge Ladder</h2>
+        <button class="close-x" data-close="chopChampModal">&times;</button>
+      </div>
+      <div id="chopChampList" style="display:flex;flex-direction:column;gap:8px;margin:10px 0 14px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <button class="desk-btn" id="btnResetChopLadder">Reset Ladder</button>
+        <button class="desk-btn primary" data-close="chopChampModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online 1v1 Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="slip modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Online 1v1 &mdash; Room Code</h2>
+        <button class="close-x" data-close="onlineModal">&times;</button>
+      </div>
+      <p id="onlineStatus" style="font-size:15px;color:var(--ink-2);margin-bottom:12px;">Host a room or enter a friend's 4-letter code to duel peer-to-peer.</p>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;border:1.5px dashed var(--ink-3);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-family:var(--stamp);font-size:14px;color:var(--ink);">HOST A ROOM</div>
+            <div id="roomCodeDisplay" style="font-family:var(--stamp);font-size:24px;letter-spacing:0.14em;color:var(--red);">----</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="desk-btn primary" id="btnHostRoom">Create Code</button>
+            <button class="desk-btn" id="btnCopyCode" style="display:none;">Copy</button>
+            <button class="desk-btn" id="btnShareLink" style="display:none;">Share Link</button>
+          </div>
+        </div>
+        <div style="padding:10px 12px;border:1.5px dashed var(--ink-3);border-radius:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <input id="roomCodeInput" maxlength="6" placeholder="ENTER CODE" style="font-family:var(--stamp);font-size:18px;letter-spacing:0.12em;text-transform:uppercase;padding:6px 10px;width:140px;border:2px solid var(--ink-3);border-radius:4px;background:var(--paper-hi);color:var(--ink);outline:none;" />
+          <button class="desk-btn primary" id="btnJoinRoom">Join Room</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px;">
+        <button class="desk-btn" id="btnLeaveOnline" style="display:none;color:var(--red);">Leave Room</button>
+        <button class="desk-btn" data-close="onlineModal" style="margin-left:auto;">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Victory Modal -->
   <div class="modal-backdrop" id="victoryModal">
     <div class="slip modal-card victory-card">
@@ -1191,7 +1243,24 @@
         win: () => [392, 494, 587, 784].forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.13), i * 85))
       };
 
+      const CHOP_RIVALS = [
+        { stage: 1, name: "Rohan",  title: "Front-Bencher", ai: "ai-easy",  ruleLabel: "Standard Chopsticks", rules: { split: true, evenSplitsOnly: true, rollover: false, noOvershoot: false, suicide: false } },
+        { stage: 2, name: "Aarav",  title: "Rollover Kid",  ai: "ai-smart", ruleLabel: "Rollover Enabled",    rules: { split: true, evenSplitsOnly: true, rollover: true,  noOvershoot: false, suicide: false } },
+        { stage: 3, name: "Aditya", title: "Split Master",  ai: "ai-smart", ruleLabel: "Uneven Splits",       rules: { split: true, evenSplitsOnly: false, rollover: false, noOvershoot: false, suicide: false } },
+        { stage: 4, name: "Kabir",  title: "Class Monitor", ai: "ai-smart", ruleLabel: "Exact-5 (No-Overshoot)", rules: { split: true, evenSplitsOnly: true, rollover: false, noOvershoot: true, suicide: false } },
+        { stage: 5, name: "Arjan",  title: "FINAL BOSS",    ai: "ai-smart", ruleLabel: "Full Chaos Rules",    rules: { split: true, evenSplitsOnly: false, rollover: true, noOvershoot: false, suicide: true } }
+      ];
+      function loadChopChamp() {
+        try {
+          const d = JSON.parse(localStorage.getItem("lastbench_chop_champ_v1"));
+          if (d && typeof d.stage === "number") return d;
+        } catch {}
+        return { stage: 0 };
+      }
+      function saveChopChamp() { try { localStorage.setItem("lastbench_chop_champ_v1", JSON.stringify(state.champ)); } catch {} }
+
       // --- State ---
+      const savedChopChamp = loadChopChamp();
       const state = {
         hands: [[1, 1], [1, 1]],
         turn: 0,
@@ -1199,11 +1268,98 @@
         gameOver: false,
         busy: false,
         mode: "ai-smart",
+        champ: savedChopChamp,
+        selectedRivalIdx: Math.min(savedChopChamp.stage, CHOP_RIVALS.length - 1),
         scores: [0, 0],
         history: [],
         timers: [],
         logs: ["Round started: 1|1 vs 1|1"],
         rules: { split: true, evenSplitsOnly: true, rollover: false, noOvershoot: false, suicide: false }
+      };
+
+      const net = { peer: null, conn: null, role: null, myIdx: 0, roomCode: "", connected: false };
+      const PEER_CFG = {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+            { urls: "stun:global.stun.twilio.com:3478" }
+          ]
+        }
+      };
+      const slotPrefix = (p) => ((state.mode === "online" && net.myIdx === 1) ? (1 - p) : p) === 0 ? "p1" : "p2";
+      const sendNet = (msg) => { if (net.conn && net.conn.open) try { net.conn.send(msg); } catch {} };
+      const setOnlineUI = (txt, showLeave = false) => {
+        const el = $("onlineStatus"); if (el) el.textContent = txt;
+        const lv = $("btnLeaveOnline"); if (lv) lv.style.display = showLeave ? "inline-flex" : "none";
+        const ob = $("btnOnline"); if (ob) ob.textContent = net.connected ? `Room: ${net.roomCode}` : "Online 1v1";
+      };
+      const makeRoomCode = () => {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let s = ""; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      };
+      const closePeer = () => {
+        if (net.conn) { try { net.conn.close(); } catch {} net.conn = null; }
+        if (net.peer) { try { net.peer.destroy(); } catch {} net.peer = null; }
+        net.connected = false; net.role = null; net.myIdx = 0; net.roomCode = "";
+        setOnlineUI("Host a room or enter a friend's 4-letter code to duel peer-to-peer.", false);
+      };
+      const wireConn = (conn, role) => {
+        net.conn = conn; net.role = role; net.myIdx = role === "host" ? 0 : 1;
+        conn.on("open", () => {
+          net.connected = true; state.mode = "online"; state.scores = [0, 0];
+          setOnlineUI(`Connected to room ${net.roomCode} as ${role === "host" ? "Host" : "Guest"}!`, true);
+          $("onlineModal").classList.remove("show");
+          if (role === "host") resetRound();
+          else { render(); setCoach("Connected! Waiting for Host to start..."); }
+        });
+        conn.on("data", (msg) => {
+          if (!msg || !msg.type) return;
+          if (msg.type === "init") {
+            state.mode = "online"; state.rules = { ...msg.rules }; state.scores = msg.scores || [0, 0];
+            clearTimers(); state.hands = [[1, 1], [1, 1]]; state.turn = 0; state.selectedHand = null;
+            state.gameOver = false; state.busy = false; state.history = [];
+            closeSplitChooser(); $("victoryModal").classList.remove("show");
+            setCoach(net.myIdx === 0 ? turnPrompt() : "Online match started! Host's turn first.");
+            render();
+          } else if (msg.type === "rematch" && net.role === "host") {
+            resetRound();
+          } else if (msg.type === "attack") {
+            executeAttack(state.turn, msg.fromHand, msg.toHand, msg.res);
+          } else if (msg.type === "split") {
+            executeSplit(state.turn, msg.newL, msg.newR);
+          }
+        });
+        conn.on("close", () => {
+          net.connected = false;
+          setOnlineUI("Opponent disconnected.", false);
+          if (state.mode === "online") setCoach("Opponent disconnected! Tap Online 1v1 to reconnect.");
+        });
+      };
+      const hostOnlineRoom = () => {
+        if (typeof Peer === "undefined") { setOnlineUI("PeerJS failed to load.", false); return; }
+        closePeer();
+        const code = makeRoomCode(); net.roomCode = code;
+        $("roomCodeDisplay").textContent = code;
+        $("btnCopyCode").style.display = "inline-flex";
+        $("btnShareLink").style.display = "inline-flex";
+        setOnlineUI("Creating room...", false);
+        const peer = new Peer("lastbench-chop-" + code, PEER_CFG); net.peer = peer;
+        peer.on("open", () => setOnlineUI(`Room ${code} ready! Waiting for friend...`, true));
+        peer.on("connection", (conn) => wireConn(conn, "host"));
+        peer.on("error", (err) => setOnlineUI(`Room error (${err.type || "network"}).`, false));
+      };
+      const joinOnlineRoom = (raw) => {
+        if (typeof Peer === "undefined") { setOnlineUI("PeerJS failed to load.", false); return; }
+        const code = (raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (code.length < 3) { setOnlineUI("Enter the 4-letter room code.", false); return; }
+        closePeer(); net.roomCode = code;
+        setOnlineUI(`Connecting to ${code}...`, true);
+        const peer = new Peer(undefined, PEER_CFG); net.peer = peer;
+        peer.on("open", () => wireConn(peer.connect("lastbench-chop-" + code, { reliable: true }), "guest"));
+        peer.on("error", (err) => setOnlineUI(`Could not join ${code} (${err.type || "not found"}).`, false));
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1366,17 +1522,35 @@
 
       // --- Render ---
       function render() {
-        const isHumanTurn = !state.gameOver && !state.busy && (state.mode === "local" || state.turn === 0);
+        const isHumanTurn = !state.gameOver && !state.busy && (
+          state.mode === "local" ||
+          (state.mode === "online" ? (net.connected && state.turn === net.myIdx) : state.turn === 0)
+        );
 
-        zoneTop.classList.toggle("is-turn", !state.gameOver && state.turn === 1);
-        zoneBottom.classList.toggle("is-turn", !state.gameOver && state.turn === 0);
+        const topLogical = (state.mode === "online" && net.myIdx === 1) ? 0 : 1;
+        const botLogical = 1 - topLogical;
+        zoneTop.classList.toggle("is-turn", !state.gameOver && state.turn === topLogical);
+        zoneBottom.classList.toggle("is-turn", !state.gameOver && state.turn === botLogical);
 
-        $("topName").textContent = state.mode === "local" ? "Player 2 (Red Ink)" : "Last-Bench Rival";
-        $("bottomName").textContent = state.mode === "local" ? "Player 1 (Blue Ink)" : "You (Blue Ink)";
-        $("topScore").textContent = `Wins: ${state.scores[1]}`;
-        $("bottomScore").textContent = `Wins: ${state.scores[0]}`;
-        $("btnModeToggle").textContent = state.mode === "local" ? "2 Players" : (state.mode === "ai-easy" ? "Vs AI (Chill)" : "Vs AI (Sharp)");
-        $("btnUndo").disabled = state.busy || state.history.length === 0;
+        if (state.mode === "champ") {
+          const r = CHOP_RIVALS[Math.min(state.selectedRivalIdx, CHOP_RIVALS.length - 1)];
+          $("topName").textContent = `${r.title} ${r.name}`;
+          $("bottomName").textContent = "You (Blue Ink)";
+        } else if (state.mode === "online") {
+          $("topName").textContent = net.myIdx === 1 ? "Host (Opponent)" : "Guest (Opponent)";
+          $("bottomName").textContent = "You (Online)";
+        } else {
+          $("topName").textContent = state.mode === "local" ? "Player 2 (Red Ink)" : "Last-Bench Rival";
+          $("bottomName").textContent = state.mode === "local" ? "Player 1 (Blue Ink)" : "You (Blue Ink)";
+        }
+        $("topScore").textContent = `Wins: ${state.scores[topLogical]}`;
+        $("bottomScore").textContent = `Wins: ${state.scores[botLogical]}`;
+        $("btnModeToggle").textContent = state.mode === "local"
+          ? "2 Players"
+          : (state.mode === "champ"
+              ? `Champ (${Math.min(state.selectedRivalIdx + 1, CHOP_RIVALS.length)}/5)`
+              : (state.mode === "online" ? "Online 1v1" : (state.mode === "ai-easy" ? "Vs AI (Chill)" : "Vs AI (Sharp)")));
+        $("btnUndo").disabled = state.mode === "online" || state.busy || state.history.length === 0;
 
         const pills = [state.rules.split ? (state.rules.evenSplitsOnly ? "Even Splits" : "Split: ON") : "Split: OFF"];
         if (state.rules.rollover) pills.push("Rollover");
@@ -1387,7 +1561,7 @@
         for (let p = 0; p < 2; p++) {
           for (let h = 0; h < 2; h++) {
             const val = state.hands[p][h];
-            const prefix = p === 0 ? "p1" : "p2";
+            const prefix = slotPrefix(p);
             const slot = $(`slot-${prefix}-${h}`);
             $(`svg-${prefix}-${h}`).innerHTML = renderHandSVG(val, h === 0, p);
             $(`tag-${prefix}-${h}`).textContent = val === 0 ? "OUT" : String(val);
@@ -1450,7 +1624,8 @@
 
       function onHandClick(playerIdx, handIdx) {
         if (state.gameOver || state.busy) return;
-        if (state.mode !== "local" && state.turn === 1) return;
+        if (state.mode === "online") { if (!net.connected || state.turn !== net.myIdx) return; }
+        else if (state.mode !== "local" && state.turn === 1) return;
 
         if (playerIdx === state.turn) {
           if (state.selectedHand === handIdx) {
@@ -1483,6 +1658,7 @@
             return;
           }
           saveSnapshot();
+          if (state.mode === "online") sendNet({ type: "attack", fromHand: state.selectedHand, toHand: handIdx, res });
           executeAttack(state.turn, state.selectedHand, handIdx, res);
         }
       }
@@ -1496,6 +1672,7 @@
           btn.onclick = () => {
             closeSplitChooser();
             saveSnapshot();
+            if (state.mode === "online") sendNet({ type: "split", newL: sp.l, newR: sp.r });
             executeSplit(state.turn, sp.l, sp.r);
           };
           splitOptions.appendChild(btn);
@@ -1512,8 +1689,8 @@
         closeSplitChooser();
 
         const opp = 1 - attackerPlayer;
-        const atkSlot = $(`slot-${attackerPlayer === 0 ? "p1" : "p2"}-${fromHand}`);
-        const defSlot = $(`slot-${opp === 0 ? "p1" : "p2"}-${toHand}`);
+        const atkSlot = $(`slot-${slotPrefix(attackerPlayer)}-${fromHand}`);
+        const defSlot = $(`slot-${slotPrefix(opp)}-${toHand}`);
 
         atkSlot.classList.add(attackerPlayer === 0 ? "lunge-up" : "lunge-down");
         sfx.tap();
@@ -1552,7 +1729,7 @@
         state.selectedHand = null;
         sfx.split();
 
-        const prefix = playerIdx === 0 ? "p1" : "p2";
+        const prefix = slotPrefix(playerIdx);
         burstOnElement($(`slot-${prefix}-0`), "#c4691a", 12);
         burstOnElement($(`slot-${prefix}-1`), "#c4691a", 12);
 
@@ -1602,11 +1779,12 @@
         }
 
         render();
-        if (state.mode !== "local" && state.turn === 1 && !state.gameOver) scheduleAI();
+        if (state.mode !== "local" && state.mode !== "online" && state.turn === 1 && !state.gameOver) scheduleAI();
       }
 
       function turnPrompt() {
         if (state.mode === "local") return state.turn === 0 ? "Player 1's turn — tap a Blue Ink hand." : "Player 2's turn — tap a Red Ink hand.";
+        if (state.mode === "online") return state.turn === net.myIdx ? "Your turn — tap a hand to attack or split." : "Opponent's turn...";
         return state.turn === 0 ? "Your turn — tap a hand (or press 1 / 2) to attack or split." : "Rival is eyeing your fingers...";
       }
 
@@ -1621,7 +1799,8 @@
           if (moves.length === 0) { state.busy = false; afterMove(1); return; }
 
           let chosen;
-          if (state.mode === "ai-easy") {
+          const useEasy = state.mode === "ai-easy" || (state.mode === "champ" && CHOP_RIVALS[Math.min(state.selectedRivalIdx, CHOP_RIVALS.length - 1)].ai === "ai-easy");
+          if (useEasy) {
             const ko = moves.find(m => m.type === "attack" && m.res.out);
             chosen = (ko && Math.random() < 0.7) ? ko : moves[Math.floor(Math.random() * moves.length)];
           } else {
@@ -1690,15 +1869,41 @@
       // --- Controls & Extras ---
       function showVictory(winner) {
         const isLocal = state.mode === "local";
-        if (winner === 0 && !isLocal) {
+        const myWon = state.mode === "online" ? (winner === net.myIdx) : (winner === 0);
+        if (myWon && !isLocal) {
           try {
-            const s = JSON.parse(localStorage.getItem("lastbench_stats_v1")) || { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0 };
+            const s = JSON.parse(localStorage.getItem("lastbench_stats_v1")) || { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0, badges: [] };
             s.chopWins = (s.chopWins || 0) + 1;
+            if (!Array.isArray(s.badges)) s.badges = [];
+            if (state.mode === "online" && !s.badges.includes("online_duel")) s.badges.push("online_duel");
             localStorage.setItem("lastbench_stats_v1", JSON.stringify(s));
           } catch {}
         }
-        $("victoryStamp").textContent = winner === 0 ? (isLocal ? "PLAYER 1 WINS!" : "YOU WIN!") : (isLocal ? "PLAYER 2 WINS!" : "RIVAL WINS!");
-        $("victorySub").textContent = winner === 0 ? "Both opponent hands tucked into fists." : "Both your hands were eliminated on the last bench.";
+        let stamp = isLocal ? (winner === 0 ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!") : (myWon ? "YOU WIN!" : (state.mode === "online" ? "OPPONENT WINS!" : "RIVAL WINS!"));
+        let sub = myWon ? "Both opponent hands tucked into fists." : "Both your hands were eliminated on the last bench.";
+        if (state.mode === "champ" && winner === 0) {
+          const r = CHOP_RIVALS[Math.min(state.selectedRivalIdx, CHOP_RIVALS.length - 1)];
+          if (state.champ.stage <= state.selectedRivalIdx && state.champ.stage < CHOP_RIVALS.length) {
+            state.champ.stage = state.selectedRivalIdx + 1;
+            saveChopChamp();
+          }
+          if (state.selectedRivalIdx < CHOP_RIVALS.length - 1) {
+            state.selectedRivalIdx++;
+            stamp = `BEAT ${r.name.toUpperCase()}!`;
+            sub = `Next challenger: ${CHOP_RIVALS[state.selectedRivalIdx].name} (${CHOP_RIVALS[state.selectedRivalIdx].ruleLabel})`;
+          } else {
+            stamp = "CHOPSTICKS CHAMP!";
+            sub = "You conquered all 5 rivals on the Last Bench!";
+            try {
+              const s = JSON.parse(localStorage.getItem("lastbench_stats_v1")) || { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0, badges: [] };
+              if (!Array.isArray(s.badges)) s.badges = [];
+              if (!s.badges.includes("chop_champ")) s.badges.push("chop_champ");
+              localStorage.setItem("lastbench_stats_v1", JSON.stringify(s));
+            } catch {}
+          }
+        }
+        $("victoryStamp").textContent = stamp;
+        $("victorySub").textContent = sub;
         $("victoryModal").classList.add("show");
       }
 
@@ -1708,6 +1913,10 @@
 
       function resetRound() {
         clearTimers();
+        if (state.mode === "champ") {
+          const r = CHOP_RIVALS[Math.min(state.selectedRivalIdx, CHOP_RIVALS.length - 1)];
+          state.rules = { ...r.rules };
+        }
         state.hands = [[1, 1], [1, 1]];
         state.turn = 0;
         state.selectedHand = null;
@@ -1719,6 +1928,9 @@
         pushLog("New round: 1|1 vs 1|1");
         setCoach(turnPrompt());
         render();
+        if (state.mode === "online" && net.role === "host" && net.connected) {
+          sendNet({ type: "init", rules: state.rules, scores: state.scores });
+        }
       }
 
       function undoLastMove() {
@@ -1886,14 +2098,75 @@
         if (!document.hidden && !planeAnim) launchPaperPlane();
       }, 17000);
 
-      [0, 1].forEach(p => [0, 1].forEach(h => {
-        $(`slot-${p === 0 ? "p1" : "p2"}-${h}`).addEventListener("click", () => onHandClick(p, h));
+      [0, 1].forEach(slotP => [0, 1].forEach(h => {
+        $(`slot-${slotP === 0 ? "p1" : "p2"}-${h}`).addEventListener("click", () => {
+          const logicalP = (state.mode === "online" && net.myIdx === 1) ? 1 - slotP : slotP;
+          onHandClick(logicalP, h);
+        });
       }));
 
+      function renderChopChamp() {
+        const list = $("chopChampList");
+        list.innerHTML = "";
+        CHOP_RIVALS.forEach((r, idx) => {
+          const beaten = idx < state.champ.stage;
+          const row = document.createElement("div");
+          row.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1.5px solid ${beaten ? "#2e7d32" : "var(--ink-3)"};border-radius:6px;background:var(--paper-hi);`;
+          row.innerHTML = `
+            <div>
+              <div style="font-family:var(--stamp);font-size:15px;color:var(--ink);">${r.stage}. ${r.title} ${r.name} ${beaten ? "✓" : ""}</div>
+              <div style="font-size:13px;color:var(--ink-2);">${r.ruleLabel}</div>
+            </div>
+            <button class="desk-btn primary" style="font-size:13px;padding:5px 10px;">Fight!</button>
+          `;
+          row.querySelector("button").onclick = () => {
+            state.mode = "champ"; state.selectedRivalIdx = idx; state.scores = [0, 0];
+            $("chopChampModal").classList.remove("show");
+            resetRound();
+          };
+          list.appendChild(row);
+        });
+      }
+
+      const triggerNext = () => {
+        sfx.pick();
+        if (state.mode === "online" && net.role === "guest") {
+          sendNet({ type: "rematch" });
+          $("victoryModal").classList.remove("show");
+          setCoach("Requested next round from host...");
+          return;
+        }
+        resetRound();
+      };
       $("btnCancelSplit").addEventListener("click", () => { closeSplitChooser(); state.selectedHand = null; setCoach(turnPrompt()); render(); });
-      $("btnReset").addEventListener("click", () => { sfx.pick(); resetRound(); });
-      $("btnPlayAgain").addEventListener("click", () => { sfx.pick(); resetRound(); });
+      $("btnReset").addEventListener("click", triggerNext);
+      $("btnPlayAgain").addEventListener("click", triggerNext);
       $("btnUndo").addEventListener("click", undoLastMove);
+      $("btnChopRivals").addEventListener("click", () => { sfx.pick(); renderChopChamp(); $("chopChampModal").classList.add("show"); });
+      $("btnResetChopLadder").addEventListener("click", () => { state.champ = { stage: 0 }; state.selectedRivalIdx = 0; saveChopChamp(); renderChopChamp(); resetRound(); });
+      $("btnOnline").addEventListener("click", () => { sfx.pick(); $("onlineModal").classList.add("show"); });
+      $("btnHostRoom").addEventListener("click", hostOnlineRoom);
+      $("btnCopyCode").addEventListener("click", () => {
+        if (!net.roomCode) return;
+        navigator.clipboard && navigator.clipboard.writeText(net.roomCode).catch(() => {});
+        $("btnCopyCode").textContent = "Copied!";
+        setTimeout(() => { $("btnCopyCode").textContent = "Copy"; }, 1200);
+      });
+      $("btnShareLink").addEventListener("click", () => {
+        if (!net.roomCode) return;
+        const url = `${location.origin}${location.pathname}?room=${net.roomCode}`;
+        if (navigator.share) navigator.share({ title: "Chopsticks 3D Duel", text: `Join my Chopsticks room: ${net.roomCode}`, url }).catch(() => {});
+        else if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+        $("btnShareLink").textContent = "Link Copied!";
+        setTimeout(() => { $("btnShareLink").textContent = "Share Link"; }, 1400);
+      });
+      $("btnJoinRoom").addEventListener("click", () => joinOnlineRoom($("roomCodeInput").value));
+      $("roomCodeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") joinOnlineRoom(e.target.value); });
+      $("btnLeaveOnline").addEventListener("click", () => {
+        closePeer();
+        if (state.mode === "online") { state.mode = "ai-smart"; state.scores = [0, 0]; resetRound(); }
+        $("onlineModal").classList.remove("show");
+      });
       $("btnRulesModal").addEventListener("click", () => { sfx.pick(); $("rulesModal").classList.add("show"); });
       $("btnHowTo").addEventListener("click", () => { sfx.pick(); $("howToModal").classList.add("show"); });
       $("btnLog").addEventListener("click", () => { sfx.pick(); $("logDrawer").classList.toggle("show"); });
@@ -1901,7 +2174,7 @@
 
       $("btnModeToggle").addEventListener("click", () => {
         sfx.pick();
-        const order = ["ai-smart", "local", "ai-easy"];
+        const order = ["ai-smart", "champ", "local", "ai-easy"];
         state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
         state.scores = [0, 0];
         resetRound();
@@ -1948,6 +2221,15 @@
       });
 
       render();
+      const urlRoom = new URLSearchParams(location.search).get("room");
+      if (urlRoom) {
+        $("roomCodeInput").value = urlRoom.toUpperCase();
+        $("onlineModal").classList.add("show");
+        joinOnlineRoom(urlRoom);
+      }
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      }
     })();
   </script>
 </body>
