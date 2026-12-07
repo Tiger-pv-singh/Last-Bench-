@@ -40,6 +40,7 @@
     .wrap {
       position: fixed;
       inset: 0;
+      z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -325,6 +326,7 @@
   <div id="glHost"></div>
   <div class="vignette"></div>
   <div class="power-pill" id="powerPill">POWER 0%</div>
+  <button class="desk-btn primary" id="btnInspectNext" style="position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:20;display:none;font-size:16px;padding:11px 22px;">Next Round &rarr;</button>
 
   <div class="wrap">
     <header class="topbar">
@@ -995,6 +997,7 @@
         if (state.powerUpsEnabled) spawnPowerUp();
         else rebuildItemsAndObstacles();
         document.getElementById("victoryModal").classList.remove("show");
+        document.getElementById("btnInspectNext").style.display = "none";
         updateHUD();
         if (state.mode === "champ") {
           const r = currentRival();
@@ -1098,6 +1101,7 @@
         document.getElementById("victoryStamp").textContent = stamp;
         document.getElementById("victorySub").textContent = sub;
         document.getElementById("victoryModal").classList.add("show");
+        document.getElementById("btnInspectNext").style.display = "none";
       }
 
       // --- 4x Sub-Stepped 3D Rigid-Body Physics ---
@@ -1589,6 +1593,7 @@
       document.getElementById("btnResetCustom").addEventListener("click", () => { state.custom = { grip: "none", tip: "none", body: "none" }; saveCustom(); renderCustomGrid(); resetRound(); });
       document.getElementById("btnReset").addEventListener("click", resetRound);
       document.getElementById("btnPlayAgain").addEventListener("click", resetRound);
+      document.getElementById("btnInspectNext").addEventListener("click", resetRound);
       document.getElementById("btnMode").addEventListener("click", () => {
         const order = ["champ", "ai", "local"];
         state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
@@ -1605,8 +1610,17 @@
       document.getElementById("btnObstacles").addEventListener("click", () => { state.obstaclesEnabled = !state.obstaclesEnabled; resetRound(); });
       document.getElementById("btnSpin").addEventListener("click", () => { state.spinMode = state.spinMode === 0 ? -1 : (state.spinMode === -1 ? 1 : 0); updateHUD(); });
       document.getElementById("btnSound").addEventListener("click", () => { soundEnabled = !soundEnabled; document.getElementById("btnSound").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`; });
-      document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.remove("show")));
-      document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("show"); }));
+      document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-close");
+        document.getElementById(id).classList.remove("show");
+        if (id === "victoryModal" && state.gameOver) document.getElementById("btnInspectNext").style.display = "inline-flex";
+      }));
+      document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => {
+        if (e.target === bd) {
+          bd.classList.remove("show");
+          if (bd.id === "victoryModal" && state.gameOver) document.getElementById("btnInspectNext").style.display = "inline-flex";
+        }
+      }));
 
       window.addEventListener("keydown", (e) => {
         const k = e.key.toLowerCase();
