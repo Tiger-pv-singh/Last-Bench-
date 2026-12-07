@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Pen Fight &middot; Last Bench Arena</title>
+  <title>Pen Fight 3D &middot; Last Bench Arena</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     :root {
       --ink: #24428f;
@@ -18,7 +19,6 @@
       --paper-hi: #f4efe0;
       --paper-line: rgba(96, 126, 190, 0.34);
       --tin: #c4691a;
-      --tin-dark: #8c450a;
       --stamp: "Anton", "Arial Narrow", Impact, sans-serif;
       --hand: "Patrick Hand", "Chalkboard SE", "Segoe Print", cursive;
     }
@@ -45,18 +45,28 @@
       align-items: center;
       justify-content: space-between;
       padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+
+    #glHost {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+      cursor: crosshair;
     }
 
     .vignette {
       position: fixed;
       inset: 0;
       pointer-events: none;
-      background: radial-gradient(ellipse 80% 74% at 50% 50%, transparent 50%, rgba(14, 8, 4, 0.56) 100%);
+      background: radial-gradient(ellipse 80% 74% at 50% 50%, transparent 52%, rgba(14, 8, 4, 0.56) 100%);
       z-index: 4;
     }
 
     .slip {
       position: relative;
+      pointer-events: auto;
       padding: 9px 16px 11px;
       color: var(--ink);
       font-family: var(--hand);
@@ -75,7 +85,7 @@
       position: relative;
       z-index: 12;
       width: 100%;
-      max-width: 960px;
+      max-width: 980px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -116,12 +126,14 @@
       align-items: center;
       gap: 7px;
       flex-wrap: wrap;
+      pointer-events: auto;
     }
 
     .desk-btn {
       appearance: none;
       border: none;
       text-decoration: none;
+      pointer-events: auto;
       cursor: pointer;
       font-family: var(--hand);
       font-size: 15px;
@@ -150,37 +162,11 @@
       text-shadow: 0 1px 2px rgba(40, 16, 0, 0.45);
     }
 
-    /* Arena Canvas Container */
-    .desk-stage {
-      position: relative;
-      z-index: 6;
-      flex: 1;
-      width: 100%;
-      max-width: 960px;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 6px 0;
-    }
-
-    canvas#pfCanvas {
-      aspect-ratio: 900 / 580;
-      width: 100%;
-      height: auto;
-      max-width: 900px;
-      max-height: 100%;
-      display: block;
-      touch-action: none;
-      cursor: crosshair;
-      filter: drop-shadow(0 24px 36px rgba(0, 0, 0, 0.68));
-    }
-
     .bottom-hud {
       position: relative;
       z-index: 12;
       width: 100%;
-      max-width: 960px;
+      max-width: 980px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -193,17 +179,15 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
+      pointer-events: auto;
     }
 
-    .mini-btn {
-      font-size: 13px;
-      padding: 6px 10px 7px;
-    }
+    .mini-btn { font-size: 13px; padding: 6px 10px 7px; }
 
     .score-slip {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       font-size: 16px;
       padding: 7px 14px;
     }
@@ -211,11 +195,31 @@
     .p2-txt { color: var(--red); font-family: var(--stamp); letter-spacing: 0.03em; }
 
     .coach-slip {
-      font-size: 16px;
+      font-size: 15px;
       text-align: center;
-      padding: 7px 16px;
+      padding: 7px 15px;
       transform: rotate(-0.5deg);
     }
+
+    /* Power Meter Badge while aiming */
+    .power-pill {
+      position: fixed;
+      left: 50%;
+      top: 72px;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: none;
+      font-family: var(--stamp);
+      font-size: 18px;
+      letter-spacing: 0.05em;
+      padding: 5px 14px;
+      color: #fffaf0;
+      background: rgba(26, 16, 8, 0.85);
+      border: 2px solid var(--tin);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .power-pill.show { display: block; }
 
     /* Modals */
     .modal-backdrop {
@@ -233,7 +237,7 @@
 
     .modal-card {
       width: 100%;
-      max-width: 540px;
+      max-width: 560px;
       max-height: 88vh;
       overflow-y: auto;
       padding: 20px 22px 22px;
@@ -278,7 +282,7 @@
 
     .pen-card {
       border: 2px solid var(--ink-3);
-      background: rgba(255, 252, 244, 0.65);
+      background: rgba(255, 252, 244, 0.72);
       border-radius: 8px;
       padding: 10px 12px;
       cursor: pointer;
@@ -290,6 +294,24 @@
     .pen-card-sub { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
     .pen-stats { font-size: 13px; color: var(--ink); display: flex; gap: 10px; }
 
+    .champ-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+    .champ-rung {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; border: 2px solid var(--ink-3); border-radius: 8px;
+      background: rgba(255, 252, 244, 0.72);
+    }
+    .champ-rung.current { border-color: var(--tin); background: #fffaf0; box-shadow: 0 0 0 2px rgba(196,105,26,0.28); }
+    .champ-rung.beaten { border-color: #2e7d32; background: rgba(232, 245, 233, 0.76); }
+    .champ-info { display: flex; align-items: center; gap: 10px; }
+    .champ-pen-thumb { width: 72px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
+    .champ-title { font-family: var(--stamp); font-size: 16px; color: var(--ink); line-height: 1.1; }
+    .champ-sub { font-size: 13px; color: var(--ink-2); }
+    .champ-badge.next {
+      font-family: var(--stamp); font-size: 12px; letter-spacing: 0.05em;
+      padding: 4px 10px; border-radius: 4px; text-transform: uppercase;
+      background: var(--tin); color: #fffaf0; cursor: pointer; border: none;
+    }
+
     .victory-card { text-align: center; max-width: 420px; }
     .victory-stamp {
       display: inline-block; font-family: var(--stamp); font-size: clamp(32px, 7vw, 44px);
@@ -297,39 +319,18 @@
       border: 4px solid var(--red); padding: 4px 18px; border-radius: 6px;
       transform: rotate(-5deg); margin: 8px 0 12px;
     }
-
-    /* Championship Ladder Rungs */
-    .champ-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
-    .champ-rung {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 8px 12px; border: 2px solid var(--ink-3); border-radius: 8px;
-      background: rgba(255, 252, 244, 0.68);
-    }
-    .champ-rung.current { border-color: var(--tin); background: #fffaf0; box-shadow: 0 0 0 2px rgba(196,105,26,0.28); }
-    .champ-rung.beaten { border-color: #2e7d32; background: rgba(232, 245, 233, 0.72); }
-    .champ-rung.locked { opacity: 0.55; }
-    .champ-info { display: flex; align-items: center; gap: 10px; }
-    .champ-pen-thumb { width: 72px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.3)); }
-    .champ-title { font-family: var(--stamp); font-size: 16px; color: var(--ink); line-height: 1.1; }
-    .champ-sub { font-size: 13px; color: var(--ink-2); }
-    .champ-badge {
-      font-family: var(--stamp); font-size: 12px; letter-spacing: 0.05em;
-      padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
-    }
-    .champ-badge.won { color: #1b5e20; border: 1.5px solid #2e7d32; }
-    .champ-badge.next { background: var(--tin); color: #fffaf0; cursor: pointer; border: none; }
-    .champ-badge.lock { color: var(--ink-2); border: 1.5px dashed var(--ink-3); }
-    .pen-card.locked-pen { opacity: 0.55; cursor: not-allowed; }
   </style>
 </head>
 <body>
+  <div id="glHost"></div>
   <div class="vignette"></div>
+  <div class="power-pill" id="powerPill">POWER 0%</div>
 
   <div class="wrap">
     <header class="topbar">
       <div class="slip brand-slip">
         <span class="brand-title">Pen Fight</span>
-        <span class="brand-sub">Last Bench</span>
+        <span class="brand-sub">3D Bench</span>
       </div>
       <div class="hud-actions">
         <a class="desk-btn" href="index.html" title="Go to Chopsticks Game">&larr; Chopsticks</a>
@@ -341,24 +342,22 @@
       </div>
     </header>
 
-    <main class="desk-stage">
-      <canvas id="pfCanvas"></canvas>
-    </main>
-
     <footer class="bottom-hud">
       <div class="slip score-slip">
         <span class="p1-txt" id="p1Score">You (Reynolds 045): 0</span>
         <span>|</span>
-        <span class="p2-txt" id="p2Score">Rival (Trimax): 0</span>
+        <span class="p2-txt" id="p2Score">Rohan: 0</span>
       </div>
       <div class="toggles-strip">
+        <button class="desk-btn mini-btn" id="btnShotMode" title="Switch Flick (F) or Shove (S)">Shot: Flick</button>
+        <button class="desk-btn mini-btn" id="btnView" title="Switch 3D View or Top View (V)">View: 3D</button>
         <button class="desk-btn mini-btn" id="btnPowerUps">Power-Ups: On</button>
         <button class="desk-btn mini-btn" id="btnObstacles">Obstacles: Off</button>
         <button class="desk-btn mini-btn" id="btnSpin">Spin: Off</button>
         <button class="desk-btn mini-btn" id="btnSound">Sound: On</button>
       </div>
       <div class="slip coach-slip" id="coachSlip">
-        Drag back from your pen to aim &amp; release to flick! Knock the rival pen off the desk.
+        Drag back from your pen to aim &amp; release to flick!
       </div>
     </footer>
   </div>
@@ -370,11 +369,8 @@
         <h2 class="modal-title">Geometry Box &mdash; Choose Pens</h2>
         <button class="close-x" data-close="pensModal">&times;</button>
       </div>
-      <p style="font-size:15px;color:var(--ink-2);">Each pen has real mass, friction, and flick power on the wooden desk:</p>
+      <p style="font-size:15px;color:var(--ink-2);">Click any pen or bottle to equip it immediately on the 3D desk:</p>
       <div class="pen-grid" id="penGrid"></div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button class="desk-btn primary" data-close="pensModal">Back to Desk</button>
-      </div>
     </div>
   </div>
 
@@ -382,10 +378,10 @@
   <div class="modal-backdrop" id="champModal">
     <div class="slip modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">School Championship Ladder</h2>
+        <h2 class="modal-title">Classroom Rivals &amp; Abilities</h2>
         <button class="close-x" data-close="champModal">&times;</button>
       </div>
-      <p style="font-size:15px;color:var(--ink-2);">Beat each classroom rival to win their signature pen and claim the Last Bench!</p>
+      <p style="font-size:15px;color:var(--ink-2);">Pick anyone to fight, or climb the ladder from Rohan to Boss Arjan:</p>
       <div class="champ-list" id="champList"></div>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
         <button class="desk-btn" id="btnResetLadder" style="color:var(--red);">Reset Ladder</button>
@@ -398,10 +394,10 @@
   <div class="modal-backdrop" id="customModal">
     <div class="slip modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">Pen Workshop &mdash; Attachments</h2>
+        <h2 class="modal-title">Pen Workshop &mdash; 3D Attachments</h2>
         <button class="close-x" data-close="customModal">&times;</button>
       </div>
-      <p style="font-size:15px;color:var(--ink-2);">Equip attachments on your pen to change its stats and look on the desk:</p>
+      <p style="font-size:15px;color:var(--ink-2);">Equip 3D attachments on your pen to change its look and stats (a = F/m):</p>
       <div id="customGrid" style="display:flex;flex-direction:column;gap:10px;margin:10px 0 14px;"></div>
       <div style="display:flex;justify-content:space-between;gap:8px;">
         <button class="desk-btn" id="btnResetCustom">Clear All</button>
@@ -424,27 +420,61 @@
 
   <script>
     (() => {
-      // --- Pen Roster (Inspired by Classic School Pens) ---
+      // --- Pen & Bottle Roster ---
       const PENS = [
-        { id: "reynolds045", name: "Reynolds 045",  desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.15, power: 1.0,  friction: 0.955, tipDir: -1, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
-        { id: "pilotv5",     name: "Pilot V5",      desc: "Fast needle-tip. Quick speed, lighter hit.", mass: 0.95, power: 1.14, friction: 0.96,  tipDir: -1, bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
-        { id: "fountain",    name: "Fountain Pen",  desc: "Aditya's signature nib! Leaves a royal blue ink trail.", mass: 1.32, power: 1.02, friction: 0.952, tipDir: -1, inkTrail: true, bodyColor: "#1d4e89", capColor: "#12345e", trimColor: "#dce4f0", length: 136, radius: 10.5 },
-        { id: "montex",      name: "Montex Megatop",desc: "Heavyweight tank. Crushing knockback.", mass: 1.65, power: 0.92, friction: 0.948, tipDir: -1, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
-        { id: "trimax",      name: "Reynolds Trimax",desc: "Championship gel. Crisp spin & power.", mass: 1.30, power: 1.08, friction: 0.956, tipDir: -1, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
-        { id: "cello",       name: "Cello Gripper",    desc: "Rubberized grip. High control, low slide.", mass: 1.10, power: 1.04, friction: 0.945, tipDir: -1, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
-        { id: "addo",        name: "Addo Gel",         desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, tipDir: -1, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
-        { id: "uniball",     name: "Uni-ball Eye",     desc: "Smooth liquid-ink roller. High glide & precision.", mass: 1.18, power: 1.09, friction: 0.963, tipDir: 1, bodyColor: "#50565c", capColor: "#2c3136", trimColor: "#cfd6e2", length: 134, radius: 10 },
-        { id: "writometer",  name: "Flair Writo-Meter",desc: "Jumbo tank! Huge ink reservoir & long reach.", mass: 1.42, power: 0.98, friction: 0.950, tipDir: -1, bodyColor: "#6e737b", capColor: "#24428f", trimColor: "#e2e6ec", length: 146, radius: 11.5 },
-        { id: "waterbottle", name: "Arjan's Bottle",   desc: "BOSS WEAPON! 10x heavier than Montex.", mass: 16.5, power: 11.2, friction: 0.942, tipDir: 1, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
+        { id: "reynolds045", name: "Reynolds 045",      desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.15, power: 1.0,  friction: 0.955, tipDir: -1, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
+        { id: "pilotv5",     name: "Pilot V5",          desc: "Fast needle-tip. Quick speed, lighter hit.", mass: 0.95, power: 1.14, friction: 0.96,  tipDir: -1, bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
+        { id: "fountain",    name: "Fountain Pen",      desc: "Aditya's nib! Leaves a royal blue ink trail.", mass: 1.32, power: 1.02, friction: 0.952, tipDir: -1, inkTrail: true, bodyColor: "#1d4e89", capColor: "#12345e", trimColor: "#dce4f0", length: 136, radius: 10.5 },
+        { id: "montex",      name: "Montex Megatop",    desc: "Heavyweight tank. Crushing knockback.", mass: 1.65, power: 0.92, friction: 0.948, tipDir: -1, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
+        { id: "trimax",      name: "Reynolds Trimax",   desc: "Championship gel. Crisp spin & power.", mass: 1.30, power: 1.08, friction: 0.956, tipDir: -1, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
+        { id: "cello",       name: "Cello Gripper",     desc: "Rubberized grip. High control, low slide.", mass: 1.10, power: 1.04, friction: 0.945, tipDir: -1, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
+        { id: "addo",        name: "Addo Gel",          desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, tipDir: -1, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
+        { id: "uniball",     name: "Uni-ball Eye",      desc: "Smooth liquid-ink roller. High glide.", mass: 1.18, power: 1.09, friction: 0.963, tipDir: 1, bodyColor: "#50565c", capColor: "#2c3136", trimColor: "#cfd6e2", length: 134, radius: 10 },
+        { id: "writometer",  name: "Flair Writo-Meter", desc: "Jumbo tank! Long reach & heavy body.", mass: 1.42, power: 0.98, friction: 0.950, tipDir: -1, bodyColor: "#6e737b", capColor: "#24428f", trimColor: "#e2e6ec", length: 146, radius: 11.5 },
+        { id: "waterbottle", name: "Arjan's Bottle",    desc: "BOSS WEAPON! 10x heavier than Montex.", mass: 16.5, power: 11.2, friction: 0.942, tipDir: 1, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
       ];
 
-      // --- Preload Actual Pen Pictures ---
-      const penImages = {};
-      PENS.forEach(p => {
-        const img = new Image();
-        img.src = `pens/${p.id}.png`;
-        penImages[p.id] = img;
-      });
+      const RIVALS = [
+        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",        jitter: 0.22, ability: "bouncy",  abilityName: "Bouncy Ricochet",   abilityDesc: "Extra bounce on collisions!" },
+        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",       jitter: 0.16, ability: "sticky",  abilityName: "Sticky Grip",       abilityDesc: "Extra desk friction, hard to slide!" },
+        { stage: 3, name: "Aditya", title: "Ink-Slinger",      penId: "fountain",    jitter: 0.13, ability: "inkslip", abilityName: "Slippery Ink Trail",abilityDesc: "Opponents slip & spin on his ink!" },
+        { stage: 4, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5",     jitter: 0.10, ability: "speed",   abilityName: "Speed Demon",       abilityDesc: "1.14x faster flicks!" },
+        { stage: 5, name: "Vikram", title: "Desk Heavyweight", penId: "montex",      jitter: 0.08, ability: "armor",   abilityName: "Iron Armor",        abilityDesc: "Takes 25% less knockback!" },
+        { stage: 6, name: "Arjan",  title: "FINAL BOSS",       penId: "waterbottle", jitter: 0.05, ability: "puddles", abilityName: "Water Splash",      abilityDesc: "Splashes slippery water puddles!" }
+      ];
+
+      const POWERUP_TYPES = [
+        { id: "turbo",  label: "⚡", short: "+35% SPD",  name: "Turbo Flick",  color: "#f59e0b", desc: "Stacks +35% speed!" },
+        { id: "heavy",  label: "🪨", short: "+60% MASS", name: "Heavyweight",  color: "#8d6e63", desc: "Stacks +60% mass!" },
+        { id: "shield", label: "🛡️", short: "SHIELD",    name: "Edge Shield",  color: "#3b82f6", desc: "Saves 1 edge fall (stacks)!" },
+        { id: "shock",  label: "💥", short: "BLAST",     name: "Shockwave",    color: "#ef4444", desc: "Blasts rival on hit (stacks)!" }
+      ];
+
+      const DEBUFF_TYPES = [
+        { id: "oil",  label: "🛢️", short: "OIL CAN",   name: "Oil Spill",  color: "#4b5563", desc: "Bursts into a slippery oil puddle!" },
+        { id: "skip", label: "⏭️", short: "SKIP TURN", name: "Turn Skip",  color: "#9333ea", desc: "Skips next turn!" }
+      ];
+
+      const ATTACHMENTS = {
+        grip: [
+          { id: "none",   name: "Standard Grip",  desc: "Stock grip" },
+          { id: "rubber", name: "Rubber Sleeve",  desc: "+Control (higher friction)" },
+          { id: "brass",  name: "Brass Ring",     desc: "+0.35 Mass (heavy hit)" },
+          { id: "spike",  name: "Spiked Collar",  desc: "+Bounce & sparks" }
+        ],
+        tip: [
+          { id: "none",     name: "Standard Tip",   desc: "Stock tip" },
+          { id: "steel",    name: "Weighted Steel", desc: "+0.25 Mass, +0.08 Power" },
+          { id: "nib",      name: "Gold Ink Nib",   desc: "Leaves blue ink trail!" },
+          { id: "tungsten", name: "Tungsten Ball",  desc: "+0.12 Power & bounce" }
+        ],
+        body: [
+          { id: "none",   name: "Standard Body",   desc: "Stock barrel" },
+          { id: "long",   name: "Extended Barrel", desc: "+22px Reach" },
+          { id: "spring", name: "Turbo Spring",    desc: "+0.16 Power" },
+          { id: "flames", name: "Flame Decal",     desc: "Fiery stripes +0.06 Power" }
+        ]
+      };
 
       // --- WebAudio SFX ---
       let soundEnabled = true;
@@ -481,39 +511,9 @@
         win: () => [392, 494, 587, 784].forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.13), i * 85))
       };
 
-      // --- Canvas & Desk World (HiDPI / High-Resolution) ---
-      const canvas = document.getElementById("pfCanvas");
-      const ctx = canvas.getContext("2d");
-      const W = 900, H = 580;
-      const DPR = Math.max(window.devicePixelRatio || 1, 2);
-      canvas.width = W * DPR;
-      canvas.height = H * DPR;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-
-      const DESK = { x: 70, y: 45, w: 760, h: 490, r: 18 };
-
-      // --- School Championship Ladder (with Unique Abilities) ---
-      const RIVALS = [
-        { stage: 1, name: "Rohan",  title: "Front-Bencher",    penId: "addo",        jitter: 0.22, ability: "bouncy",  abilityName: "Bouncy Ricochet",   abilityDesc: "Extra bounce on collisions!" },
-        { stage: 2, name: "Aarav",  title: "Bench-Mate",       penId: "cello",       jitter: 0.16, ability: "sticky",  abilityName: "Sticky Grip",       abilityDesc: "Extra desk friction, hard to slide!" },
-        { stage: 3, name: "Aditya", title: "Ink-Slinger",      penId: "fountain",    jitter: 0.13, ability: "inkslip", abilityName: "Slippery Ink Trail",abilityDesc: "Opponents slip & spin on his ink!" },
-        { stage: 4, name: "Kabir",  title: "Class Monitor",    penId: "pilotv5",     jitter: 0.10, ability: "speed",   abilityName: "Speed Demon",       abilityDesc: "1.14x faster flicks!" },
-        { stage: 5, name: "Vikram", title: "Desk Heavyweight", penId: "montex",      jitter: 0.08, ability: "armor",   abilityName: "Iron Armor",        abilityDesc: "Takes 25% less knockback!" },
-        { stage: 6, name: "Arjan",  title: "FINAL BOSS",       penId: "waterbottle", jitter: 0.05, ability: "puddles", abilityName: "Water Splash",      abilityDesc: "Splashes slippery water puddles!" }
-      ];
-
-      const POWERUP_TYPES = [
-        { id: "turbo",  label: "⚡", short: "+35% SPD",  name: "Turbo Flick",  color: "#f59e0b", desc: "Stacks +35% speed!" },
-        { id: "heavy",  label: "🪨", short: "+60% MASS", name: "Heavyweight",  color: "#8d6e63", desc: "Stacks +60% mass!" },
-        { id: "shield", label: "🛡️", short: "SHIELD",    name: "Edge Shield",  color: "#3b82f6", desc: "Saves 1 edge fall (stacks)!" },
-        { id: "shock",  label: "💥", short: "BLAST",     name: "Shockwave",    color: "#ef4444", desc: "Blasts rival on hit (stacks)!" }
-      ];
-
-      const DEBUFF_TYPES = [
-        { id: "oil",  label: "🛢️", short: "OIL CAN",   name: "Oil Spill",  color: "#4b5563", desc: "Bursts into a slippery oil puddle!" },
-        { id: "skip", label: "⏭️", short: "SKIP TURN", name: "Turn Skip",  color: "#9333ea", desc: "Skips next turn!" }
-      ];
+      // --- World Dimensions (centered at 0,0) ---
+      const DESK_W = 760, DESK_H = 490;
+      const HALF_W = DESK_W / 2, HALF_H = DESK_H / 2;
 
       function loadChampProgress() {
         try {
@@ -525,28 +525,6 @@
       function saveChampProgress() {
         try { localStorage.setItem("pf_champ_v1", JSON.stringify(state.champ)); } catch {}
       }
-
-      const ATTACHMENTS = {
-        grip: [
-          { id: "none",   name: "Standard Grip",  desc: "No extra grip" },
-          { id: "rubber", name: "Rubber Sleeve",  desc: "+Control (higher friction)" },
-          { id: "brass",  name: "Brass Ring",     desc: "+0.35 Mass (heavy hit)" },
-          { id: "spike",  name: "Spiked Collar",  desc: "+Bounce & sparks" }
-        ],
-        tip: [
-          { id: "none",     name: "Standard Tip",   desc: "Stock tip" },
-          { id: "steel",    name: "Weighted Steel", desc: "+0.25 Mass, +0.08 Power" },
-          { id: "nib",      name: "Gold Ink Nib",   desc: "Leaves blue ink trail!" },
-          { id: "tungsten", name: "Tungsten Ball",  desc: "+0.12 Power & bounce" }
-        ],
-        body: [
-          { id: "none",   name: "Standard Body",   desc: "Stock barrel" },
-          { id: "long",   name: "Extended Barrel", desc: "+22px Reach" },
-          { id: "spring", name: "Turbo Spring",    desc: "+0.16 Power" },
-          { id: "flames", name: "Flame Decal",     desc: "Fiery stripes +0.06 Power" }
-        ]
-      };
-
       function loadCustom() {
         try {
           const s = JSON.parse(localStorage.getItem("pf_custom_v1") || "null");
@@ -558,13 +536,14 @@
         try { localStorage.setItem("pf_custom_v1", JSON.stringify(state.custom)); } catch {}
       }
 
-      // --- State ---
       const savedChamp = loadChampProgress();
       const state = {
         mode: "champ", // "champ" | "ai" | "local"
         phase: "duel", // "duel" | "tiebreak"
+        shotMode: "flick", // "flick" | "shove"
+        viewMode: "3d",    // "3d" | "top"
         tieShots: [false, false],
-        turn: 0,    // 0 = bottom (P1), 1 = top (P2/AI)
+        turn: 0,
         moving: false,
         gameOver: false,
         scores: [0, 0],
@@ -575,28 +554,343 @@
         custom: loadCustom(),
         powerUpsEnabled: true,
         obstaclesEnabled: false,
-        spinMode: 0, // 0 = off, -1 = left, 1 = right
+        spinMode: 0,
         obstacles: [],
         powerUps: [],
         debuffs: [],
         puddles: [],
-        doodles: [],
         inkMarks: [],
+        sparks: [],
         turnCount: 0,
         drag: null,
         aiTimer: null,
-        sparks: [],
         pens: []
       };
 
+      // --- Three.js 3D Scene Setup ---
+      const host = document.getElementById("glHost");
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      host.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#231c16");
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 10, 3000);
+      camera.position.set(0, 560, 440);
+      camera.lookAt(0, 0, 15);
+
+      const ambLight = new THREE.AmbientLight(0xfff1dc, 0.72);
+      scene.add(ambLight);
+      const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.15);
+      dirLight.position.set(220, 620, 260);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      dirLight.shadow.camera.near = 100;
+      dirLight.shadow.camera.far = 1400;
+      dirLight.shadow.camera.left = -520;
+      dirLight.shadow.camera.right = 520;
+      dirLight.shadow.camera.top = 400;
+      dirLight.shadow.camera.bottom = -400;
+      scene.add(dirLight);
+
+      // 3D Desk Texture (Wood Grain + Random Doodles + Safety Rail / Tiebreaker Line)
+      const deskTexCanvas = document.createElement("canvas");
+      deskTexCanvas.width = 1024;
+      deskTexCanvas.height = 660;
+      const deskTexCtx = deskTexCanvas.getContext("2d");
+      const deskTexture = new THREE.CanvasTexture(deskTexCanvas);
+      deskTexture.colorSpace = THREE.SRGBColorSpace;
+      deskTexture.anisotropy = 8;
+
+      function redrawDeskTexture() {
+        const c = deskTexCtx, w = deskTexCanvas.width, h = deskTexCanvas.height;
+        const g = c.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "#7c593a"); g.addColorStop(0.55, "#60432a"); g.addColorStop(1, "#452e1b");
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+
+        // Wood grain
+        c.strokeStyle = "rgba(32, 16, 5, 0.18)";
+        c.lineWidth = 2.5;
+        for (let x = 18; x < w; x += 30) {
+          c.beginPath(); c.moveTo(x, 0);
+          c.bezierCurveTo(x + 10, h * 0.35, x - 10, h * 0.65, x, h);
+          c.stroke();
+        }
+
+        // Random Doodles
+        const phrases = ["LAST BENCH", "BORED", "5 MIN LEFT", "PEN FIGHT!", "ARJAN BOSS", "ADITYA INK"];
+        for (let i = 0; i < 8; i++) {
+          const dx = 90 + Math.random() * (w - 180);
+          const dy = 70 + Math.random() * (h - 140);
+          c.save();
+          c.translate(dx, dy);
+          c.rotate((Math.random() - 0.5) * 0.6);
+          c.strokeStyle = Math.random() < 0.55 ? "rgba(26, 15, 7, 0.25)" : "rgba(244, 239, 224, 0.18)";
+          c.fillStyle = c.strokeStyle;
+          c.lineWidth = 2.2;
+          const k = i % 4;
+          if (k === 0) {
+            c.beginPath(); c.moveTo(-14,-5); c.lineTo(14,-5); c.moveTo(-14,5); c.lineTo(14,5);
+            c.moveTo(-5,-14); c.lineTo(-5,14); c.moveTo(5,-14); c.lineTo(5,14); c.stroke();
+          } else if (k === 1) {
+            c.beginPath(); for (let a = 0; a < 14; a += 0.3) c.lineTo(Math.cos(a)*a*1.3, Math.sin(a)*a*1.3); c.stroke();
+          } else if (k === 2) {
+            c.beginPath(); c.arc(0,0,14,0,Math.PI*2); c.stroke();
+            c.beginPath(); c.arc(-4,-3,1.8,0,Math.PI*2); c.arc(4,-3,1.8,0,Math.PI*2); c.fill();
+            c.beginPath(); c.arc(0,2,7,0.2,Math.PI-0.2); c.stroke();
+          } else {
+            c.font = "22px Patrick Hand, cursive";
+            c.fillText(phrases[Math.floor(Math.random() * phrases.length)], -35, 5);
+          }
+          c.restore();
+        }
+
+        // Center chalk line or Tiebreaker target
+        if (state.phase === "tiebreak") {
+          c.strokeStyle = "rgba(244, 239, 224, 0.45)";
+          c.lineWidth = 4; c.setLineDash([12, 10]);
+          c.beginPath(); c.moveTo(155, 20); c.lineTo(155, h - 20); c.stroke();
+          c.strokeStyle = "rgba(196, 105, 26, 0.9)";
+          c.lineWidth = 7;
+          c.beginPath(); c.moveTo(w - 18, 16); c.lineTo(w - 18, h - 16); c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = "#ffd8a8"; c.font = "bold 22px Anton, sans-serif";
+          c.fillText("TARGET EDGE", w - 160, 44);
+        } else {
+          c.strokeStyle = "rgba(244, 239, 224, 0.14)";
+          c.lineWidth = 3; c.setLineDash([14, 14]);
+          c.beginPath(); c.moveTo(30, h / 2); c.lineTo(w - 30, h / 2); c.stroke();
+          c.setLineDash([]);
+        }
+        deskTexture.needsUpdate = true;
+      }
+
+      // 3D Desk Slab + Under-Frame + Opening Safety Rail
+      const deskGroup = new THREE.Group();
+      const deskGeo = new THREE.BoxGeometry(DESK_W, 24, DESK_H);
+      const sideWoodMat = new THREE.MeshStandardMaterial({ color: "#422a17", roughness: 0.8 });
+      const topWoodMat = new THREE.MeshStandardMaterial({ map: deskTexture, roughness: 0.65 });
+      const deskMesh = new THREE.Mesh(deskGeo, [sideWoodMat, sideWoodMat, topWoodMat, sideWoodMat, sideWoodMat, sideWoodMat]);
+      deskMesh.position.y = -12;
+      deskMesh.receiveShadow = true;
+      deskGroup.add(deskMesh);
+
+      const frameMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(DESK_W - 24, 26, DESK_H - 24),
+        new THREE.MeshStandardMaterial({ color: "#262320", metalness: 0.4, roughness: 0.7 })
+      );
+      frameMesh.position.y = -36;
+      deskGroup.add(frameMesh);
+
+      // Opening-round protective glowing amber border
+      const railGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(DESK_W + 4, 6, DESK_H + 4));
+      const railMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 });
+      const railLine = new THREE.LineSegments(railGeo, railMat);
+      railLine.position.y = 3;
+      deskGroup.add(railLine);
+      scene.add(deskGroup);
+
+      // Dynamic 3D Groups
+      const penMeshesGroup = new THREE.Group();
+      const fxGroup = new THREE.Group();
+      const itemsGroup = new THREE.Group();
+      scene.add(fxGroup, itemsGroup, penMeshesGroup);
+
+      // Aiming Arrow 3D
+      const aimGroup = new THREE.Group();
+      const aimShaft = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 3, 6),
+        new THREE.MeshBasicMaterial({ color: 0xf4efe0 })
+      );
+      const aimHead = new THREE.Mesh(
+        new THREE.ConeGeometry(11, 22, 12),
+        new THREE.MeshBasicMaterial({ color: 0xc4691a })
+      );
+      aimHead.rotation.z = -Math.PI / 2;
+      aimGroup.add(aimShaft, aimHead);
+      aimGroup.visible = false;
+      aimGroup.position.y = 14;
+      scene.add(aimGroup);
+
+      // --- Build True 3D Models for Pens & Water Bottle ---
+      function build3DPenMesh(pen) {
+        const g = new THREE.Group();
+        const L = pen.length;
+        const R = pen.radius;
+        const td = pen.tipDir || -1;
+
+        if (pen.id === "waterbottle") {
+          // 3D Milton Thermosteel Bottle
+          const bodyMat = new THREE.MeshStandardMaterial({ color: "#263d34", metalness: 0.55, roughness: 0.35 });
+          const steelMat = new THREE.MeshStandardMaterial({ color: "#cfd6e0", metalness: 0.82, roughness: 0.25 });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.96, L * 0.68, 24), bodyMat);
+          body.rotation.z = Math.PI / 2; body.position.x = -L * 0.08; body.castShadow = true;
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.9, L * 0.12, 24), steelMat);
+          base.rotation.z = Math.PI / 2; base.position.x = -L * 0.45; base.castShadow = true;
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.58, R * 0.96, L * 0.18, 24), bodyMat);
+          neck.rotation.z = Math.PI / 2; neck.position.x = L * 0.32; neck.castShadow = true;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.56, R * 0.58, L * 0.14, 20), steelMat);
+          cap.rotation.z = Math.PI / 2; cap.position.x = L * 0.45; cap.castShadow = true;
+          g.add(body, base, neck, cap);
+        } else {
+          // 3D Pen Barrel, Cap, Clip & Conical Tip
+          const barrelMat = new THREE.MeshStandardMaterial({ color: pen.bodyColor, roughness: 0.35, metalness: 0.15 });
+          const capMat = new THREE.MeshStandardMaterial({ color: pen.capColor, roughness: 0.32, metalness: 0.2 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: pen.trimColor, roughness: 0.28, metalness: 0.72 });
+
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.88, R * 0.88, L * 0.72, 18), barrelMat);
+          barrel.rotation.z = Math.PI / 2; barrel.castShadow = true;
+          g.add(barrel);
+
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.02, L * 0.34, 18), capMat);
+          cap.rotation.z = Math.PI / 2; cap.position.x = -td * L * 0.34; cap.castShadow = true;
+          g.add(cap);
+
+          const clip = new THREE.Mesh(new THREE.BoxGeometry(L * 0.28, 3, 4.5), trimMat);
+          clip.position.set(-td * L * 0.31, R * 1.08, 0);
+          g.add(clip);
+
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(R * 0.86, L * 0.22, 18), trimMat);
+          nose.rotation.z = td > 0 ? -Math.PI / 2 : Math.PI / 2;
+          nose.position.x = td * L * 0.44;
+          nose.castShadow = true;
+          g.add(nose);
+
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9 }));
+          ball.position.x = td * L * 0.55;
+          g.add(ball);
+
+          if (pen.id === "reynolds045") {
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.91, R * 0.91, 14, 18), capMat);
+            band.rotation.z = Math.PI / 2; band.position.x = td * L * 0.05;
+            g.add(band);
+          }
+        }
+
+        // 3D Equipped Attachments
+        const att = pen.attachments || {};
+        if (att.grip === "rubber") {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.06, R * 1.06, 24, 18), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+          m.rotation.z = Math.PI / 2; m.position.x = td * L * 0.16; g.add(m);
+        } else if (att.grip === "brass") {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.12, R * 1.12, 16, 18), new THREE.MeshStandardMaterial({ color: 0xe6b96c, metalness: 0.85, roughness: 0.2 }));
+          m.rotation.z = Math.PI / 2; m.position.x = td * L * 0.14; g.add(m);
+        } else if (att.grip === "spike") {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.18, R * 1.18, 16, 8), new THREE.MeshStandardMaterial({ color: 0xbf3b2b, roughness: 0.4 }));
+          m.rotation.z = Math.PI / 2; m.position.x = td * L * 0.14; g.add(m);
+        }
+        if (att.tip === "steel" || att.tip === "tungsten" || att.tip === "nib") {
+          const col = att.tip === "nib" ? 0xf5b041 : (att.tip === "steel" ? 0xdbeafe : 0x4b5563);
+          const m = new THREE.Mesh(new THREE.ConeGeometry(R * 0.72, 22, 16), new THREE.MeshStandardMaterial({ color: col, metalness: 0.88, roughness: 0.2 }));
+          m.rotation.z = td > 0 ? -Math.PI / 2 : Math.PI / 2;
+          m.position.x = td * (L * 0.56);
+          g.add(m);
+        }
+        if (att.body === "flames") {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.95, R * 0.95, L * 0.36, 16), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d }));
+          m.rotation.z = Math.PI / 2; m.position.x = -td * L * 0.05; g.add(m);
+        }
+
+        // Turn highlight ring
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(R * 1.2, R * 1.45, 24),
+          new THREE.MeshBasicMaterial({ color: 0xf4efe0, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -R + 1.2;
+        ring.scale.set(L / (R * 2.3), 1, 1);
+        ring.name = "turnRing";
+        g.add(ring);
+
+        return g;
+      }
+
+      function makeBadgeTexture(emoji, text, bgColor, borderColor) {
+        const c = document.createElement("canvas");
+        c.width = 128; c.height = 128;
+        const cx = c.getContext("2d");
+        cx.fillStyle = bgColor;
+        cx.beginPath(); cx.arc(64, 58, 44, 0, Math.PI * 2); cx.fill();
+        cx.strokeStyle = borderColor; cx.lineWidth = 7; cx.stroke();
+        cx.font = "42px sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+        cx.fillText(emoji, 64, 58);
+        cx.fillStyle = "#fffaf0"; cx.font = "bold 18px Anton, sans-serif";
+        cx.fillText(text, 64, 114);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function rebuildDynamicMeshes() {
+        while (penMeshesGroup.children.length) penMeshesGroup.remove(penMeshesGroup.children[0]);
+        for (const p of state.pens) {
+          p.mesh = build3DPenMesh(p);
+          penMeshesGroup.add(p.mesh);
+        }
+      }
+
+      function rebuildItemsAndObstacles() {
+        while (itemsGroup.children.length) itemsGroup.remove(itemsGroup.children[0]);
+        for (const ob of state.obstacles) {
+          const isTin = ob.label === "TIN";
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(ob.r * 1.8, isTin ? 22 : 16, ob.r * 1.3),
+            new THREE.MeshStandardMaterial({ color: ob.color, roughness: 0.45, metalness: isTin ? 0.6 : 0.1 })
+          );
+          m.position.set(ob.x, isTin ? 11 : 8, ob.y);
+          m.castShadow = true;
+          itemsGroup.add(m);
+        }
+        for (const pu of state.powerUps) {
+          const tex = makeBadgeTexture(pu.label, pu.short, "#f4efe0", pu.color);
+          const m = new THREE.Mesh(
+            new THREE.CylinderGeometry(20, 20, 6, 24),
+            [
+              new THREE.MeshStandardMaterial({ color: pu.color }),
+              new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+              new THREE.MeshStandardMaterial({ color: pu.color })
+            ]
+          );
+          m.position.set(pu.x, 8, pu.y);
+          pu.mesh = m;
+          itemsGroup.add(m);
+        }
+        for (const db of state.debuffs) {
+          const tex = makeBadgeTexture(db.label, db.short, "#faf5ff", db.color);
+          const m = new THREE.Mesh(
+            new THREE.CylinderGeometry(20, 20, 6, 24),
+            [
+              new THREE.MeshStandardMaterial({ color: db.color }),
+              new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+              new THREE.MeshStandardMaterial({ color: db.color })
+            ]
+          );
+          m.position.set(db.x, 8, db.y);
+          db.mesh = m;
+          itemsGroup.add(m);
+        }
+      }
+
+      function addFlatDecal(x, z, r, color, opacity) {
+        const m = new THREE.Mesh(
+          new THREE.CircleGeometry(r, 20),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+        );
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(x, 0.8 + Math.random() * 0.2, z);
+        fxGroup.add(m);
+      }
+
+      // --- Game Logic ---
       function createPenInstance(specId, x, y, ang, owner) {
         const spec = PENS.find(p => p.id === specId) || PENS[0];
-        let mass = spec.mass;
-        let power = spec.power;
-        let friction = spec.friction;
-        let length = spec.length;
-        let inkTrail = !!spec.inkTrail;
-        let bounce = 0.84;
+        let mass = spec.mass, power = spec.power, friction = spec.friction, length = spec.length;
+        let inkTrail = !!spec.inkTrail, bounce = 0.84;
         const att = owner === 0 ? state.custom : { grip: "none", tip: "none", body: "none" };
         if (att.grip === "rubber") friction -= 0.015;
         if (att.grip === "brass") mass += 0.35;
@@ -610,25 +904,12 @@
 
         return {
           ...spec,
-          mass,
-          power,
-          friction,
-          length,
-          inkTrail,
-          bounce,
-          attachments: att,
-          baseMass: mass,
-          basePower: power,
-          owner,
-          x, y,
-          vx: 0, vy: 0,
-          ang,
-          omega: 0,
+          mass, power, friction, length, inkTrail, bounce, attachments: att,
+          baseMass: mass, basePower: power, owner,
+          x, y, vy3d: 0, posY: spec.radius,
+          vx: 0, vy: 0, ang, omega: 0,
           buffs: { turbo: 0, heavy: 0, shield: 0, shock: 0 },
-          skipTurns: 0,
-          falling: false,
-          fallScale: 1,
-          offDesk: false
+          skipTurns: 0, falling: false, offDesk: false
         };
       }
 
@@ -642,146 +923,135 @@
           const spec = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
           state.powerUps.push({
             ...spec,
-            x: DESK.x + 120 + Math.random() * (DESK.w - 240),
-            y: DESK.y + 90 + Math.random() * (DESK.h - 180),
-            r: 18,
-            pulse: 0
+            x: (Math.random() - 0.5) * (DESK_W - 220),
+            y: (Math.random() - 0.5) * (DESK_H - 160),
+            r: 20
           });
         }
         if (state.debuffs.length < 2 && Math.random() < 0.75) {
           const dspec = DEBUFF_TYPES[Math.floor(Math.random() * DEBUFF_TYPES.length)];
           state.debuffs.push({
             ...dspec,
-            x: DESK.x + 120 + Math.random() * (DESK.w - 240),
-            y: DESK.y + 90 + Math.random() * (DESK.h - 180),
-            r: dspec.id === "oil" ? 26 : 18
+            x: (Math.random() - 0.5) * (DESK_W - 220),
+            y: (Math.random() - 0.5) * (DESK_H - 160),
+            r: 20
           });
         }
-      }
-
-      function generateDeskDoodles() {
-        const phrases = ["LAST BENCH", "BORED", "5 MIN LEFT", "PEN FIGHT!", "NO HOMEWORK", "ARJAN BOSS", "ADITYA INK"];
-        const kinds = ["star", "ttt", "spiral", "plane", "smiley", "text", "heart"];
-        const list = [];
-        for (let i = 0; i < 9; i++) {
-          const kind = kinds[Math.floor(Math.random() * kinds.length)];
-          list.push({
-            kind,
-            x: DESK.x + 55 + Math.random() * (DESK.w - 110),
-            y: DESK.y + 45 + Math.random() * (DESK.h - 90),
-            rot: (Math.random() - 0.5) * 0.7,
-            scale: 0.75 + Math.random() * 0.5,
-            text: phrases[Math.floor(Math.random() * phrases.length)],
-            ink: Math.random() < 0.55 ? "rgba(26, 15, 7, 0.24)" : "rgba(244, 239, 224, 0.16)"
-          });
-        }
-        return list;
+        rebuildItemsAndObstacles();
       }
 
       function spawnPuddle() {
         if (state.puddles.length >= 3) state.puddles.shift();
-        state.puddles.push({
-          x: DESK.x + 120 + Math.random() * (DESK.w - 240),
-          y: DESK.y + 90 + Math.random() * (DESK.h - 180),
-          r: 28 + Math.random() * 14
-        });
+        const pud = {
+          x: (Math.random() - 0.5) * (DESK_W - 220),
+          y: (Math.random() - 0.5) * (DESK_H - 160),
+          r: 34, kind: "water"
+        };
+        state.puddles.push(pud);
+        addFlatDecal(pud.x, pud.y, pud.r, 0x3b82f6, 0.35);
+      }
+
+      function spawnSparks(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 4.5;
+          const m = new THREE.Mesh(new THREE.SphereGeometry(2.6, 6, 6), new THREE.MeshBasicMaterial({ color }));
+          m.position.set(x, 10, y);
+          fxGroup.add(m);
+          state.sparks.push({ mesh: m, vx: Math.cos(a) * spd, vy: 2 + Math.random() * 3, vz: Math.sin(a) * spd, life: 1 });
+        }
       }
 
       function resetRound() {
         if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
+        while (fxGroup.children.length) fxGroup.remove(fxGroup.children[0]);
         state.phase = "duel";
         state.tieShots = [false, false];
         state.turnCount = 0;
-        state.powerUps = [];
-        state.debuffs = [];
-        state.puddles = [];
-        state.inkMarks = [];
-        state.doodles = generateDeskDoodles();
-        if (state.mode === "champ") {
-          state.p2PenId = currentRival().penId;
-        }
+        state.powerUps = []; state.debuffs = []; state.puddles = []; state.inkMarks = []; state.sparks = [];
+        if (state.mode === "champ") state.p2PenId = currentRival().penId;
+
         state.pens = [
-          createPenInstance(state.p1PenId, W * 0.5, DESK.y + DESK.h - 120, -0.06, 0),
-          createPenInstance(state.p2PenId, W * 0.5, DESK.y + 120, Math.PI + 0.06, 1)
+          createPenInstance(state.p1PenId, 0, HALF_H - 115, -0.06, 0),
+          createPenInstance(state.p2PenId, 0, -HALF_H + 115, Math.PI + 0.06, 1)
         ];
-        // Apply Rival Passive Abilities in Champ mode
+
         if (state.mode === "champ") {
-          const r = currentRival();
-          const rivalPen = state.pens[1];
-          if (r.ability === "bouncy") rivalPen.bounce += 0.18;
-          if (r.ability === "sticky") rivalPen.friction -= 0.015;
-          if (r.ability === "speed") { rivalPen.power *= 1.14; rivalPen.basePower = rivalPen.power; }
-          if (r.ability === "armor") { rivalPen.mass *= 1.33; rivalPen.baseMass = rivalPen.mass; }
+          const r = currentRival(), rp = state.pens[1];
+          if (r.ability === "bouncy") rp.bounce += 0.18;
+          if (r.ability === "sticky") rp.friction -= 0.015;
+          if (r.ability === "speed") { rp.power *= 1.14; rp.basePower = rp.power; }
+          if (r.ability === "armor") { rp.mass *= 1.33; rp.baseMass = rp.mass; }
           if (r.ability === "puddles") spawnPuddle();
         }
-        state.turn = 0;
-        state.moving = false;
-        state.gameOver = false;
-        state.drag = null;
-        state.sparks = [];
+
         state.obstacles = state.obstaclesEnabled ? [
-          { x: DESK.x + 210, y: DESK.y + DESK.h * 0.5, r: 28, label: "ERASER", color: "#24428f" },
-          { x: DESK.x + DESK.w - 210, y: DESK.y + DESK.h * 0.5, r: 30, label: "TIN", color: "#c4691a" }
+          { x: -175, y: 0, r: 28, label: "ERASER", color: "#24428f" },
+          { x: 175, y: 0, r: 30, label: "TIN", color: "#c4691a" }
         ] : [];
+
+        state.turn = 0; state.moving = false; state.gameOver = false; state.drag = null;
+        redrawDeskTexture();
+        rebuildDynamicMeshes();
         if (state.powerUpsEnabled) spawnPowerUp();
+        else rebuildItemsAndObstacles();
         document.getElementById("victoryModal").classList.remove("show");
         updateHUD();
         if (state.mode === "champ") {
           const r = currentRival();
-          setCoach(`Stage ${r.stage}/6: Beat ${r.title} ${r.name}! (No 1st-round outs)`);
+          setCoach(`Stage ${r.stage}/6: ${r.title} ${r.name} (${r.abilityName}) — No 1st-round outs!`);
         } else {
-          setCoach("Opening round: edges have a safety rail! Aim & position your pen.");
+          setCoach("Opening round: amber rail protects edges! Drag back to flick.");
         }
       }
 
-      function startTiebreaker(msg = "DOUBLE OUT! Both pens lined up on the left — flick closest to the right edge!") {
+      function startTiebreaker(msg = "DOUBLE OUT! Both pens on left — flick closest to the right edge!") {
         if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
         state.phase = "tiebreak";
         state.tieShots = [false, false];
+        state.powerUps = []; state.debuffs = [];
         state.pens = [
-          createPenInstance(state.p1PenId, DESK.x + 115, DESK.y + DESK.h * 0.66, 0, 0),
-          createPenInstance(state.p2PenId, DESK.x + 115, DESK.y + DESK.h * 0.34, 0, 1)
+          createPenInstance(state.p1PenId, -HALF_W + 115, 75, 0, 0),
+          createPenInstance(state.p2PenId, -HALF_W + 115, -75, 0, 1)
         ];
-        state.turn = 0;
-        state.moving = false;
-        state.gameOver = false;
-        state.drag = null;
+        state.turn = 0; state.moving = false; state.gameOver = false; state.drag = null;
+        redrawDeskTexture();
+        rebuildDynamicMeshes();
+        rebuildItemsAndObstacles();
         setCoach(msg);
       }
+
+      function setCoach(txt) { document.getElementById("coachSlip").textContent = txt; }
 
       function updateHUD() {
         const p1 = PENS.find(p => p.id === state.p1PenId);
         const p2 = PENS.find(p => p.id === state.p2PenId);
         document.getElementById("p1Score").textContent = `You (${p1.name}): ${state.scores[0]}`;
-        const oppLabel = state.mode === "champ"
-          ? `${currentRival().name} (${p2.name})`
-          : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`;
+        const oppLabel = state.mode === "champ" ? `${currentRival().name} (${p2.name})` : `${state.mode === "ai" ? "Rival" : "P2"} (${p2.name})`;
         document.getElementById("p2Score").textContent = `${oppLabel}: ${state.scores[1]}`;
-        document.getElementById("btnMode").textContent =
-          state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/6)`
-          : (state.mode === "ai" ? "Quick AI" : "2 Players");
+        document.getElementById("btnMode").textContent = state.mode === "champ" ? `Champ (${Math.min(state.champ.stage + 1, RIVALS.length)}/6)` : (state.mode === "ai" ? "Quick AI" : "2 Players");
+        document.getElementById("btnShotMode").textContent = state.shotMode === "flick" ? "Shot: Flick" : "Shot: Shove";
+        document.getElementById("btnView").textContent = state.viewMode === "3d" ? "View: 3D" : "View: Top";
         document.getElementById("btnPowerUps").textContent = `Power-Ups: ${state.powerUpsEnabled ? "On" : "Off"}`;
         document.getElementById("btnObstacles").textContent = `Obstacles: ${state.obstaclesEnabled ? "On" : "Off"}`;
         document.getElementById("btnSpin").textContent = state.spinMode === 0 ? "Spin: Off" : (state.spinMode < 0 ? "Spin: Left" : "Spin: Right");
       }
 
-      function setCoach(txt) { document.getElementById("coachSlip").textContent = txt; }
-
-      // --- Geometry Helpers for Capsule Collision ---
+      // --- Collision Helpers ---
       function getEndpoints(pen) {
         const half = pen.length * 0.5;
-        const cx = Math.cos(pen.ang) * half;
-        const cy = Math.sin(pen.ang) * half;
+        const cx = Math.cos(pen.ang) * half, cy = Math.sin(pen.ang) * half;
         return { ax: pen.x - cx, ay: pen.y - cy, bx: pen.x + cx, by: pen.y + cy };
       }
-
+      function distPointToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+        if (len2 <= 1e-6) return Math.hypot(px - ax, py - ay);
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      }
       function closestPointsBetweenSegments(p1, q1, p2, q2) {
-        const d1x = q1.x - p1.x, d1y = q1.y - p1.y;
-        const d2x = q2.x - p2.x, d2y = q2.y - p2.y;
+        const d1x = q1.x - p1.x, d1y = q1.y - p1.y, d2x = q2.x - p2.x, d2y = q2.y - p2.y;
         const rx = p1.x - p2.x, ry = p1.y - p2.y;
-        const a = d1x * d1x + d1y * d1y;
-        const e = d2x * d2x + d2y * d2y;
-        const f = d2x * rx + d2y * ry;
+        const a = d1x*d1x + d1y*d1y, e = d2x*d2x + d2y*d2y, f = d2x*rx + d2y*ry;
         let s, t;
         if (a <= 1e-6 && e <= 1e-6) { s = t = 0; }
         else if (a <= 1e-6) { s = 0; t = Math.max(0, Math.min(1, f / e)); }
@@ -789,135 +1059,135 @@
           const c = d1x * rx + d1y * ry;
           if (e <= 1e-6) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
           else {
-            const b = d1x * d2x + d1y * d2y;
-            const denom = a * e - b * b;
-            s = denom !== 0 ? Math.max(0, Math.min(1, (b * f - c * e) / denom)) : 0;
-            t = (b * s + f) / e;
+            const b = d1x*d2x + d1y*d2y, denom = a*e - b*b;
+            s = denom !== 0 ? Math.max(0, Math.min(1, (b*f - c*e)/denom)) : 0;
+            t = (b*s + f) / e;
             if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
             else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
           }
         }
-        return {
-          c1x: p1.x + d1x * s, c1y: p1.y + d1y * s,
-          c2x: p2.x + d2x * t, c2y: p2.y + d2y * t
-        };
+        return { c1x: p1.x + d1x*s, c1y: p1.y + d1y*s, c2x: p2.x + d2x*t, c2y: p2.y + d2y*t };
       }
+      function isOnDesk(x, y) { return Math.abs(x) <= HALF_W && Math.abs(y) <= HALF_H; }
 
-      function spawnSparks(x, y, color, count = 12) {
-        for (let i = 0; i < count; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 1.5 + Math.random() * 4.5;
-          state.sparks.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1, color });
+      function handleRoundWin(winner, customStamp, customSub) {
+        state.gameOver = true;
+        state.scores[winner]++;
+        sfx.win();
+        let stamp = customStamp || (winner === 0 ? "YOU WIN!" : (state.mode === "local" ? "P2 WINS!" : "RIVAL WINS!"));
+        let sub = customSub || (winner === 0 ? "You knocked the rival off the 3D desk!" : "Your pen fell off the desk!");
+
+        if (state.mode === "champ" && winner === 0) {
+          const r = currentRival(), wonPen = PENS.find(p => p.id === r.penId);
+          const newlyWon = !state.champ.unlocked.includes(r.penId);
+          if (newlyWon) state.champ.unlocked.push(r.penId);
+          if (state.champ.stage < RIVALS.length - 1) {
+            state.champ.stage++;
+            state.selectedRivalIdx = state.champ.stage;
+            stamp = `BEAT ${r.name.toUpperCase()}!`;
+            sub = `Next challenger: ${currentRival().name} (${wonPen.name} unlocked!)`;
+          } else {
+            state.champ.stage = RIVALS.length;
+            state.selectedRivalIdx = RIVALS.length - 1;
+            stamp = "CLASS CHAMPION!";
+            sub = `You defeated ${r.name} and conquered the Last Bench!`;
+          }
+          saveChampProgress();
         }
+        updateHUD();
+        document.getElementById("victoryStamp").textContent = stamp;
+        document.getElementById("victorySub").textContent = sub;
+        document.getElementById("victoryModal").classList.add("show");
       }
 
-      function distPointToSegment(px, py, ax, ay, bx, by) {
-        const dx = bx - ax, dy = by - ay;
-        const len2 = dx * dx + dy * dy;
-        if (len2 <= 1e-6) return Math.hypot(px - ax, py - ay);
-        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-      }
-
-      function isOnDesk(x, y) {
-        return x >= DESK.x && x <= DESK.x + DESK.w && y >= DESK.y && y <= DESK.y + DESK.h;
-      }
-
-      // --- Accurate Sub-Stepped 2D Rigid-Body Physics ---
+      // --- 4x Sub-Stepped 3D Rigid-Body Physics ---
       function stepPhysics() {
-        const SUBSTEPS = 4;
-        const dt = 1 / SUBSTEPS;
+        const SUBSTEPS = 4, dt = 1 / SUBSTEPS;
         let anyMoving = false;
         const [a, b] = state.pens;
 
         for (let step = 0; step < SUBSTEPS; step++) {
           for (const p of state.pens) {
             if (p.offDesk) continue;
-
             if (p.falling) {
-              p.x += p.vx * dt;
-              p.y += p.vy * dt;
-              p.vy += 0.45 * dt;
+              p.x += p.vx * dt; p.y += p.vy * dt;
+              p.vy3d -= 0.75 * dt; p.posY += p.vy3d * dt;
               p.ang += p.omega * dt;
-              p.fallScale = Math.max(0.2, p.fallScale - 0.032 * dt);
-              if (p.fallScale <= 0.22) p.offDesk = true;
+              if (p.posY < -280) p.offDesk = true;
               anyMoving = true;
               continue;
             }
 
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.ang += p.omega * dt;
-            const linDamp = Math.pow(p.friction, dt);
-            const angDamp = Math.pow(0.935, dt);
-            p.vx *= linDamp;
-            p.vy *= linDamp;
-            p.omega *= angDamp;
+            p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.omega * dt;
+            p.vx *= Math.pow(p.friction, dt);
+            p.vy *= Math.pow(p.friction, dt);
+            p.omega *= Math.pow(0.935, dt);
 
             if (step === SUBSTEPS - 1) {
               if (p.inkTrail && Math.hypot(p.vx, p.vy) > 0.35) {
                 const dir = p.tipDir || -1;
-                const nibX = p.x + Math.cos(p.ang) * (p.length * 0.48 * dir);
-                const nibY = p.y + Math.sin(p.ang) * (p.length * 0.48 * dir);
-                state.inkMarks.push({ x: nibX, y: nibY, r: 2.3 + Math.random() * 2.1, alpha: 0.75 });
-                if (state.inkMarks.length > 260) state.inkMarks.shift();
+                const nx = p.x + Math.cos(p.ang) * (p.length * 0.48 * dir);
+                const nz = p.y + Math.sin(p.ang) * (p.length * 0.48 * dir);
+                if (state.inkMarks.length === 0 || Math.hypot(nx - state.inkMarks[state.inkMarks.length - 1].x, nz - state.inkMarks[state.inkMarks.length - 1].z) > 6) {
+                  state.inkMarks.push({ x: nx, z: nz });
+                  addFlatDecal(nx, nz, 3.2, 0x183480, 0.78);
+                }
               }
 
-              // Aditya's Slippery Ink Trail ability
               if (state.mode === "champ" && currentRival().ability === "inkslip" && p.owner === 0 && Math.hypot(p.vx, p.vy) > 0.6) {
-                for (let im = state.inkMarks.length - 1; im >= Math.max(0, state.inkMarks.length - 60); im--) {
+                for (let im = state.inkMarks.length - 1; im >= Math.max(0, state.inkMarks.length - 40); im--) {
                   const m = state.inkMarks[im];
-                  if (Math.hypot(p.x - m.x, p.y - m.y) < p.radius + 6) {
+                  if (Math.hypot(p.x - m.x, p.y - m.z) < p.radius + 7) {
                     p.vx *= 1.028; p.vy *= 1.028; p.omega += (Math.random() - 0.5) * 0.03;
                     break;
                   }
                 }
               }
 
-              // Water & Oil Puddle hydroplane (checks entire pen body)
+              const ep = getEndpoints(p);
               if (state.puddles.length > 0 && Math.hypot(p.vx, p.vy) > 0.45) {
-                const epPud = getEndpoints(p);
                 for (const pud of state.puddles) {
-                  if (distPointToSegment(pud.x, pud.y, epPud.ax, epPud.ay, epPud.bx, epPud.by) < pud.r + p.radius * 0.5) {
+                  if (distPointToSegment(pud.x, pud.y, ep.ax, ep.ay, ep.bx, ep.by) < pud.r + p.radius * 0.5) {
                     const boost = pud.kind === "oil" ? 1.046 : 1.032;
                     p.vx *= boost; p.vy *= boost; p.omega += (pud.kind === "oil" ? (Math.random() - 0.5) * 0.04 : 0.015);
-                    if (Math.random() < 0.25) spawnSparks(p.x, p.y, pud.kind === "oil" ? "#374151" : "#60a5fa", 2);
+                    if (Math.random() < 0.25) spawnSparks(p.x, p.y, pud.kind === "oil" ? 0x374151 : 0x60a5fa, 2);
                     break;
                   }
                 }
               }
 
-              // Power-up pickup check (stackable — checks entire pen body!)
               if (state.powerUpsEnabled && state.phase === "duel") {
-                const ep = getEndpoints(p);
                 for (let pi = state.powerUps.length - 1; pi >= 0; pi--) {
                   const pu = state.powerUps[pi];
                   if (distPointToSegment(pu.x, pu.y, ep.ax, ep.ay, ep.bx, ep.by) < p.radius + pu.r + 6) {
                     p.buffs[pu.id] = (p.buffs[pu.id] || 0) + 1;
                     p.mass = p.baseMass * Math.pow(1.6, p.buffs.heavy);
                     p.power = p.basePower * Math.pow(1.35, p.buffs.turbo);
-                    spawnSparks(pu.x, pu.y, pu.color, 18);
+                    spawnSparks(pu.x, pu.y, pu.color, 16);
                     playTone(720, 0.12, "sine", 0.14, 1040);
-                    setCoach(`${p.owner === 0 ? "You" : "Rival"} stacked ${pu.name} (x${p.buffs[pu.id]})! ${pu.desc}`);
+                    setCoach(`${p.owner === 0 ? "You" : "Rival"} stacked ${pu.name} (x${p.buffs[pu.id]})!`);
                     state.powerUps.splice(pi, 1);
+                    rebuildItemsAndObstacles();
                   }
                 }
-                // Debuff check (Oil Slick & Turn Skip Trap — checks entire pen body!)
                 for (let di = state.debuffs.length - 1; di >= 0; di--) {
                   const db = state.debuffs[di];
                   if (distPointToSegment(db.x, db.y, ep.ax, ep.ay, ep.bx, ep.by) < p.radius + db.r + 4) {
                     if (db.id === "oil") {
                       state.puddles.push({ x: db.x, y: db.y, r: 44, kind: "oil" });
-                      spawnSparks(db.x, db.y, "#374151", 20);
+                      addFlatDecal(db.x, db.y, 44, 0x111827, 0.65);
+                      spawnSparks(db.x, db.y, 0x374151, 18);
                       playTone(220, 0.16, "triangle", 0.14, 95);
                       setCoach(`${p.owner === 0 ? "You" : "Rival"} spilled an Oil Puddle!`);
                       state.debuffs.splice(di, 1);
+                      rebuildItemsAndObstacles();
                     } else if (db.id === "skip") {
                       p.skipTurns++;
                       spawnSparks(db.x, db.y, db.color, 18);
                       playTone(190, 0.22, "sawtooth", 0.14, 110);
                       setCoach(`${p.owner === 0 ? "You" : "Rival"} hit a Turn Skip trap!`);
                       state.debuffs.splice(di, 1);
+                      rebuildItemsAndObstacles();
                     }
                   }
                 }
@@ -937,12 +1207,12 @@
                   p.buffs.shield--;
                   setCoach(`${p.owner === 0 ? "Your" : "Rival's"} Edge Shield saved them!`);
                 }
-                if (p.x < DESK.x) { p.x = DESK.x + 6; p.vx = Math.abs(p.vx) * 0.72; }
-                if (p.x > DESK.x + DESK.w) { p.x = DESK.x + DESK.w - 6; p.vx = -Math.abs(p.vx) * 0.72; }
-                if (p.y < DESK.y) { p.y = DESK.y + 6; p.vy = Math.abs(p.vy) * 0.72; }
-                if (p.y > DESK.y + DESK.h) { p.y = DESK.y + DESK.h - 6; p.vy = -Math.abs(p.vy) * 0.72; }
+                if (p.x < -HALF_W) { p.x = -HALF_W + 6; p.vx = Math.abs(p.vx) * 0.72; }
+                if (p.x > HALF_W)  { p.x = HALF_W - 6;  p.vx = -Math.abs(p.vx) * 0.72; }
+                if (p.y < -HALF_H) { p.y = -HALF_H + 6; p.vy = Math.abs(p.vy) * 0.72; }
+                if (p.y > HALF_H)  { p.y = HALF_H - 6;  p.vy = -Math.abs(p.vy) * 0.72; }
                 sfx.clack(3);
-                spawnSparks(p.x, p.y, "#3b82f6", 10);
+                spawnSparks(p.x, p.y, 0x3b82f6, 8);
               } else {
                 p.falling = true;
                 sfx.fall();
@@ -951,181 +1221,104 @@
             }
           }
 
-          // Pen-to-Pen Capsule Rigid-Body Collision (active in duel mode)
+          // Capsule Rigid-Body Collision
           if (state.phase === "duel" && a && b && !a.falling && !b.falling && !a.offDesk && !b.offDesk) {
-            const ea = getEndpoints(a);
-            const eb = getEndpoints(b);
-            const cp = closestPointsBetweenSegments(
-              { x: ea.ax, y: ea.ay }, { x: ea.bx, y: ea.by },
-              { x: eb.ax, y: eb.ay }, { x: eb.bx, y: eb.by }
-            );
-            const dx = cp.c2x - cp.c1x;
-            const dy = cp.c2y - cp.c1y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = a.radius + b.radius;
-
+            const ea = getEndpoints(a), eb = getEndpoints(b);
+            const cp = closestPointsBetweenSegments({ x: ea.ax, y: ea.ay }, { x: ea.bx, y: ea.by }, { x: eb.ax, y: eb.ay }, { x: eb.bx, y: eb.by });
+            const dx = cp.c2x - cp.c1x, dy = cp.c2y - cp.c1y, dist = Math.hypot(dx, dy), minDist = a.radius + b.radius;
             if (dist < minDist && dist > 1e-4) {
-              const nx = dx / dist, ny = dy / dist;
-              const overlap = minDist - dist;
-              const invMassA = 1 / a.mass, invMassB = 1 / b.mass;
-              const invMassSum = invMassA + invMassB;
+              const nx = dx / dist, ny = dy / dist, overlap = minDist - dist;
+              const invMassA = 1 / a.mass, invMassB = 1 / b.mass, invMassSum = invMassA + invMassB;
+              a.x -= nx * overlap * (invMassA / invMassSum); a.y -= ny * overlap * (invMassA / invMassSum);
+              b.x += nx * overlap * (invMassB / invMassSum); b.y += ny * overlap * (invMassB / invMassSum);
 
-              // Positional correction
-              a.x -= nx * overlap * (invMassA / invMassSum);
-              a.y -= ny * overlap * (invMassA / invMassSum);
-              b.x += nx * overlap * (invMassB / invMassSum);
-              b.y += ny * overlap * (invMassB / invMassSum);
-
-              // True rod moment of inertia I = (1/12) * m * L^2
-              const invIA = 12 / (a.mass * a.length * a.length);
-              const invIB = 12 / (b.mass * b.length * b.length);
-
-              const rAx = cp.c1x - a.x, rAy = cp.c1y - a.y;
-              const rBx = cp.c2x - b.x, rBy = cp.c2y - b.y;
+              const invIA = 12 / (a.mass * a.length * a.length), invIB = 12 / (b.mass * b.length * b.length);
+              const rAx = cp.c1x - a.x, rAy = cp.c1y - a.y, rBx = cp.c2x - b.x, rBy = cp.c2y - b.y;
               const vAx = a.vx - a.omega * rAy, vAy = a.vy + a.omega * rAx;
               const vBx = b.vx - b.omega * rBy, vBy = b.vy + b.omega * rBx;
-              const rvx = vBx - vAx, rvy = vBy - vAy;
-              const velAlongNormal = rvx * nx + rvy * ny;
+              const rvx = vBx - vAx, rvy = vBy - vAy, velAlongNormal = rvx * nx + rvy * ny;
 
               if (velAlongNormal < 0) {
                 const e = Math.max(a.bounce || 0.84, b.bounce || 0.84);
-                const rACrossN = rAx * ny - rAy * nx;
-                const rBCrossN = rBx * ny - rBy * nx;
-                const denom = invMassSum + rACrossN * rACrossN * invIA + rBCrossN * rBCrossN * invIB;
+                const rACrossN = rAx * ny - rAy * nx, rBCrossN = rBx * ny - rBy * nx;
+                const denom = invMassSum + rACrossN*rACrossN*invIA + rBCrossN*rBCrossN*invIB;
                 const j = -(1 + e) * velAlongNormal / denom;
                 const ix = j * nx, iy = j * ny;
-
                 a.vx -= ix * invMassA; a.vy -= iy * invMassA;
                 b.vx += ix * invMassB; b.vy += iy * invMassB;
-                a.omega -= rACrossN * j * invIA;
-                b.omega += rBCrossN * j * invIB;
+                a.omega -= rACrossN * j * invIA; b.omega += rBCrossN * j * invIB;
 
-                // Tangential friction impulse for realistic glancing spin
-                const tx = -ny, ty = nx;
-                const velAlongTangent = rvx * tx + rvy * ty;
-                const rACrossT = rAx * ty - rAy * tx;
-                const rBCrossT = rBx * ty - rBy * tx;
-                const denomT = invMassSum + rACrossT * rACrossT * invIA + rBCrossT * rBCrossT * invIB;
-                let jt = -velAlongTangent / denomT;
-                const mu = 0.25;
-                jt = Math.max(-mu * j, Math.min(mu * j, jt));
-                const ftx = jt * tx, fty = jt * ty;
-                a.vx -= ftx * invMassA; a.vy -= fty * invMassA;
-                b.vx += ftx * invMassB; b.vy += fty * invMassB;
-                a.omega -= rACrossT * jt * invIA;
-                b.omega += rBCrossT * jt * invIB;
+                const tx = -ny, ty = nx, velAlongTangent = rvx * tx + rvy * ty;
+                const rACrossT = rAx * ty - rAy * tx, rBCrossT = rBx * ty - rBy * tx;
+                const denomT = invMassSum + rACrossT*rACrossT*invIA + rBCrossT*rBCrossT*invIB;
+                let jt = Math.max(-0.25 * j, Math.min(0.25 * j, -velAlongTangent / denomT));
+                a.vx -= jt * tx * invMassA; a.vy -= jt * ty * invMassA;
+                b.vx += jt * tx * invMassB; b.vy += jt * ty * invMassB;
+                a.omega -= rACrossT * jt * invIA; b.omega += rBCrossT * jt * invIB;
 
                 const hitSpd = Math.abs(velAlongNormal);
                 if (hitSpd > 0.8) {
                   sfx.clack(hitSpd);
-                  spawnSparks((cp.c1x + cp.c2x) * 0.5, (cp.c1y + cp.c2y) * 0.5, "#fff5d6", 12);
+                  spawnSparks((cp.c1x + cp.c2x) * 0.5, (cp.c1y + cp.c2y) * 0.5, 0xfff5d6, 10);
                   if (a.buffs.shock > 0) {
                     a.buffs.shock--;
                     const sdx = b.x - a.x, sdy = b.y - a.y, sd = Math.hypot(sdx, sdy) || 1;
                     b.vx += (sdx / sd) * 9; b.vy += (sdy / sd) * 9;
-                    spawnSparks(b.x, b.y, "#ef4444", 22);
+                    spawnSparks(b.x, b.y, 0xef4444, 18);
                   } else if (b.buffs.shock > 0) {
                     b.buffs.shock--;
                     const sdx = a.x - b.x, sdy = a.y - b.y, sd = Math.hypot(sdx, sdy) || 1;
                     a.vx += (sdx / sd) * 9; a.vy += (sdy / sd) * 9;
-                    spawnSparks(a.x, a.y, "#ef4444", 22);
+                    spawnSparks(a.x, a.y, 0xef4444, 18);
                   }
                 }
               }
             }
           }
-          // Desk Obstacle Collisions
+
           if (state.obstaclesEnabled && state.phase === "duel") {
             for (const p of state.pens) {
               if (p.falling || p.offDesk) continue;
               for (const ob of state.obstacles) {
-                const dx = p.x - ob.x, dy = p.y - ob.y;
-                const d = Math.hypot(dx, dy);
-                const minD = p.radius + ob.r;
+                const dx = p.x - ob.x, dy = p.y - ob.y, d = Math.hypot(dx, dy), minD = p.radius + ob.r;
                 if (d < minD && d > 1e-4) {
                   const nx = dx / d, ny = dy / d;
-                  p.x = ob.x + nx * minD;
-                  p.y = ob.y + ny * minD;
+                  p.x = ob.x + nx * minD; p.y = ob.y + ny * minD;
                   const vn = p.vx * nx + p.vy * ny;
-                  if (vn < 0) {
-                    p.vx -= 1.75 * vn * nx;
-                    p.vy -= 1.75 * vn * ny;
-                    sfx.clack(3);
-                    spawnSparks(p.x, p.y, ob.color, 8);
-                  }
+                  if (vn < 0) { p.vx -= 1.75 * vn * nx; p.vy -= 1.75 * vn * ny; sfx.clack(3); spawnSparks(p.x, p.y, ob.color, 6); }
                 }
               }
             }
           }
         }
 
-        // Sparks
+        // Update 3D Sparks
         for (let i = state.sparks.length - 1; i >= 0; i--) {
           const s = state.sparks[i];
-          s.x += s.vx; s.y += s.vy; s.life -= 0.04;
-          if (s.life <= 0) state.sparks.splice(i, 1);
+          s.mesh.position.x += s.vx; s.mesh.position.y += s.vy; s.mesh.position.z += s.vz;
+          s.vy -= 0.25; s.life -= 0.04;
+          s.mesh.scale.setScalar(Math.max(0.01, s.life));
+          if (s.life <= 0) { fxGroup.remove(s.mesh); state.sparks.splice(i, 1); }
         }
 
-      function handleRoundWin(winner, customStamp, customSub) {
-        state.gameOver = true;
-        state.scores[winner]++;
-        sfx.win();
-        let stamp = customStamp || (winner === 0 ? "YOU WIN!" : (state.mode === "local" ? "P2 WINS!" : "RIVAL WINS!"));
-        let sub = customSub || (winner === 0 ? "You knocked the rival pen off the desk!" : "Your pen fell off the desk!");
-
-        if (state.mode === "champ" && winner === 0) {
-          const r = currentRival();
-          const wonPen = PENS.find(p => p.id === r.penId);
-          const newlyWon = !state.champ.unlocked.includes(r.penId);
-          if (newlyWon) state.champ.unlocked.push(r.penId);
-          if (state.champ.stage < RIVALS.length - 1) {
-            state.champ.stage++;
-            state.selectedRivalIdx = state.champ.stage;
-            stamp = `BEAT ${r.name.toUpperCase()}!`;
-            sub = newlyWon ? `You won their ${wonPen.name}! Next up: ${currentRival().name}.` : `Stage ${r.stage} cleared! Next up: ${currentRival().name}.`;
-          } else {
-            state.champ.stage = RIVALS.length;
-            state.selectedRivalIdx = RIVALS.length - 1;
-            stamp = "CLASS CHAMPION!";
-            sub = newlyWon ? `You beat ${r.name} and claimed the ${wonPen.name}!` : `You defended your Last-Bench Championship!`;
-          }
-          saveChampProgress();
-        }
-
-        updateHUD();
-        document.getElementById("victoryStamp").textContent = stamp;
-        document.getElementById("victorySub").textContent = sub;
-        document.getElementById("victoryModal").classList.add("show");
-      }
-
-        // Check turn transition / win / double-out tiebreaker
+        // Turn transition & fixed Skip Turn logic
         if (state.moving && !anyMoving && !state.gameOver) {
           state.moving = false;
-          const p0Out = a.offDesk || a.falling;
-          const p1Out = b.offDesk || b.falling;
+          const p0Out = a.offDesk || a.falling, p1Out = b.offDesk || b.falling;
 
           if (state.phase === "tiebreak") {
             state.tieShots[state.turn] = true;
             if (state.tieShots[0] && state.tieShots[1]) {
-              const targetX = DESK.x + DESK.w;
-              if (p0Out && p1Out) {
-                startTiebreaker("Both overshot the edge! Re-flick from the left!");
-                return;
-              }
+              if (p0Out && p1Out) { startTiebreaker("Both overshot! Re-flick from the left!"); return; }
               let winner, sub;
-              if (p1Out && !p0Out) {
-                winner = 0;
-                sub = "Rival overshot the edge — you win the tiebreaker!";
-              } else if (p0Out && !p1Out) {
-                winner = 1;
-                sub = "You overshot the edge — Rival wins the tiebreaker!";
-              } else {
-                const d0 = Math.max(0, Math.round(targetX - a.x));
-                const d1 = Math.max(0, Math.round(targetX - b.x));
+              if (p1Out && !p0Out) { winner = 0; sub = "Rival overshot — you win the tiebreaker!"; }
+              else if (p0Out && !p1Out) { winner = 1; sub = "You overshot — Rival wins the tiebreaker!"; }
+              else {
+                const d0 = Math.max(0, Math.round(HALF_W - a.x)), d1 = Math.max(0, Math.round(HALF_W - b.x));
                 winner = d0 <= d1 ? 0 : 1;
                 sub = `Closest to the edge! (${d0}px vs ${d1}px)`;
               }
-              handleRoundWin(winner, winner === 0 ? "CLOSEST WIN!" : (state.mode === "local" ? "P2 CLOSER!" : "RIVAL CLOSER!"), sub);
+              handleRoundWin(winner, winner === 0 ? "CLOSEST WIN!" : "RIVAL CLOSER!", sub);
               return;
             }
             state.turn = 1 - state.turn;
@@ -1138,542 +1331,182 @@
             return;
           }
 
-          if (p0Out && p1Out) {
-            startTiebreaker();
-            return;
+          if (p0Out && p1Out) { startTiebreaker(); return; }
+          if (p0Out || p1Out) { handleRoundWin(p1Out ? 0 : 1); return; }
+
+          if (state.powerUpsEnabled && Math.random() < 0.48) spawnPowerUp();
+          state.turn = 1 - state.turn;
+
+          let skipMsg = "";
+          if (state.pens[state.turn].skipTurns > 0) {
+            state.pens[state.turn].skipTurns--;
+            const who = state.turn === 0 ? "Your" : (state.mode === "champ" ? `${currentRival().name}'s` : "Rival's");
+            skipMsg = `${who} turn was SKIPPED! `;
+            state.turn = 1 - state.turn;
           }
 
-          if (p0Out || p1Out) {
-            handleRoundWin(p1Out ? 0 : 1);
+          // Separate IF (not else-if!) so AI always moves when player turn is skipped!
+          if (state.mode !== "local" && state.turn === 1) {
+            setCoach(`${skipMsg}${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
+            state.aiTimer = setTimeout(runAIFlick, 650);
           } else {
-            if (state.powerUpsEnabled && Math.random() < 0.48) spawnPowerUp();
-            state.turn = 1 - state.turn;
-            if (state.pens[state.turn].skipTurns > 0) {
-              state.pens[state.turn].skipTurns--;
-              const skippedName = state.turn === 0 ? "Your" : (state.mode === "champ" ? `${currentRival().name}'s` : "Rival's");
-              state.turn = 1 - state.turn;
-              setCoach(`${skippedName} turn was SKIPPED!`);
-            } else if (state.mode !== "local" && state.turn === 1) {
-              setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
-              state.aiTimer = setTimeout(runAIFlick, 650);
-            } else {
-              setCoach(state.turn === 0 ? "Your turn — drag back from your pen to flick!" : "Player 2's turn — drag back from Red pen!");
-            }
+            setCoach(`${skipMsg}${state.turn === 0 ? "Your turn — drag back from your pen!" : "Player 2's turn!"}`);
           }
         }
       }
 
       function runAIFlick() {
         if (state.gameOver) return;
-        const aiPen = state.pens[1];
-        const playerPen = state.pens[0];
+        const aiPen = state.pens[1], playerPen = state.pens[0];
         if (!aiPen || !playerPen || aiPen.falling) return;
 
         if (state.phase === "tiebreak") {
-          const targetX = DESK.x + DESK.w - 46 + (Math.random() - 0.5) * 44;
+          const targetX = HALF_W - 46 + (Math.random() - 0.5) * 44;
           const dist = Math.max(80, targetX - aiPen.x);
           const speed = dist * (1 - aiPen.friction);
-          const ang = (Math.random() - 0.5) * 0.08;
-          aiPen.vx = Math.cos(ang) * speed;
-          aiPen.vy = Math.sin(ang) * speed;
-          aiPen.omega = (Math.random() - 0.5) * 0.04;
-          state.moving = true;
-          sfx.flick();
-          setCoach("Rival flicked toward the edge!");
+          aiPen.vx = speed; aiPen.vy = (Math.random() - 0.5) * 0.8;
+          state.moving = true; sfx.flick(); setCoach("Rival flicked toward the edge!");
           return;
         }
 
-        // Smart edge-knocking aim: push player toward their nearest desk edge
         const edges = [
-          { dx: -1, dy: 0, d: playerPen.x - DESK.x },
-          { dx: 1,  dy: 0, d: DESK.x + DESK.w - playerPen.x },
-          { dx: 0,  dy: -1, d: playerPen.y - DESK.y },
-          { dx: 0,  dy: 1,  d: DESK.y + DESK.h - playerPen.y }
+          { dx: -1, dy: 0, d: playerPen.x + HALF_W },
+          { dx: 1,  dy: 0, d: HALF_W - playerPen.x },
+          { dx: 0,  dy: -1, d: playerPen.y + HALF_H },
+          { dx: 0,  dy: 1,  d: HALF_H - playerPen.y }
         ].sort((u, v) => u.d - v.d);
-        const aimX = playerPen.x - edges[0].dx * 16;
-        const aimY = playerPen.y - edges[0].dy * 16;
-        const dx = aimX - aiPen.x;
-        const dy = aimY - aiPen.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        // Real Physics a = F / m
+        const aimX = playerPen.x - edges[0].dx * 16, aimY = playerPen.y - edges[0].dy * 16;
+        const dx = aimX - aiPen.x, dy = aimY - aiPen.y, dist = Math.hypot(dx, dy) || 1;
         const force = Math.min(20, Math.max(12, dist * 0.06)) * aiPen.power;
         const speed = Math.min(26, force / aiPen.mass);
         const maxJitter = state.mode === "champ" ? currentRival().jitter : 0.12;
-        const jitter = (Math.random() - 0.5) * maxJitter;
-        const ang = Math.atan2(dy, dx) + jitter;
+        const ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * maxJitter;
 
-        aiPen.vx = Math.cos(ang) * speed;
-        aiPen.vy = Math.sin(ang) * speed;
+        aiPen.vx = Math.cos(ang) * speed; aiPen.vy = Math.sin(ang) * speed;
         aiPen.omega = (Math.random() - 0.5) * 0.11;
-        if (aiPen.buffs.turbo > 0) { aiPen.buffs.turbo--; aiPen.power = aiPen.basePower; }
-        state.turnCount++;
-        state.moving = true;
-        sfx.flick();
+        if (aiPen.buffs.turbo > 0) { aiPen.buffs.turbo--; aiPen.power = aiPen.basePower * Math.pow(1.35, aiPen.buffs.turbo); }
+        state.turnCount++; state.moving = true; sfx.flick();
         if (state.mode === "champ" && currentRival().ability === "puddles" && Math.random() < 0.7) {
-          spawnPuddle();
-          spawnSparks(aiPen.x, aiPen.y, "#60a5fa", 14);
+          spawnPuddle(); spawnSparks(aiPen.x, aiPen.y, 0x60a5fa, 12);
         }
         setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} flicked!`);
       }
 
-      // --- Rendering ---
-      function drawDesk() {
-        // Desk 3D slab shadow
-        ctx.save();
-        ctx.fillStyle = "#2b1b0e";
-        ctx.beginPath();
-        ctx.roundRect(DESK.x, DESK.y + 18, DESK.w, DESK.h, DESK.r);
-        ctx.fill();
-
-        // Wooden top
-        const grad = ctx.createLinearGradient(DESK.x, DESK.y, DESK.x, DESK.y + DESK.h);
-        grad.addColorStop(0, "#7c593a");
-        grad.addColorStop(0.55, "#60432a");
-        grad.addColorStop(1, "#452e1b");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
-        ctx.fill();
-
-        // Wood grain lines
-        ctx.save();
-        ctx.clip();
-        ctx.strokeStyle = "rgba(34, 18, 6, 0.16)";
-        ctx.lineWidth = 2;
-        for (let x = DESK.x + 14; x < DESK.x + DESK.w; x += 26) {
-          ctx.beginPath();
-          ctx.moveTo(x, DESK.y);
-          ctx.bezierCurveTo(x + 8, DESK.y + DESK.h * 0.35, x - 8, DESK.y + DESK.h * 0.65, x, DESK.y + DESK.h);
-          ctx.stroke();
-        }
-        // Subtle center chalk line or Tiebreaker edge zone
-        if (state.phase === "tiebreak") {
-          ctx.strokeStyle = "rgba(244, 239, 224, 0.35)";
-          ctx.lineWidth = 3;
-          ctx.setLineDash([8, 8]);
-          ctx.beginPath();
-          ctx.moveTo(DESK.x + 115, DESK.y + 18);
-          ctx.lineTo(DESK.x + 115, DESK.y + DESK.h - 18);
-          ctx.stroke();
-
-          ctx.strokeStyle = "rgba(196, 105, 26, 0.85)";
-          ctx.lineWidth = 5;
-          ctx.setLineDash([12, 8]);
-          ctx.beginPath();
-          ctx.moveTo(DESK.x + DESK.w - 14, DESK.y + 14);
-          ctx.lineTo(DESK.x + DESK.w - 14, DESK.y + DESK.h - 14);
-          ctx.stroke();
-
-          ctx.setLineDash([]);
-          ctx.fillStyle = "rgba(244, 239, 224, 0.78)";
-          ctx.font = "bold 16px Anton, sans-serif";
-          ctx.fillText("START", DESK.x + 92, DESK.y + 34);
-          ctx.fillStyle = "#ffd8a8";
-          ctx.fillText("TARGET EDGE", DESK.x + DESK.w - 118, DESK.y + 34);
-        } else {
-          ctx.strokeStyle = "rgba(244, 239, 224, 0.12)";
-          ctx.setLineDash([10, 10]);
-          ctx.beginPath();
-          ctx.moveTo(DESK.x + 28, DESK.y + DESK.h * 0.5);
-          ctx.lineTo(DESK.x + DESK.w - 28, DESK.y + DESK.h * 0.5);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        // Bevel edge (amber safety rail on opening round!)
-        const openingGuard = state.phase === "duel" && state.turnCount <= 2;
-        ctx.strokeStyle = openingGuard ? "rgba(245, 158, 11, 0.72)" : "rgba(255, 218, 175, 0.24)";
-        ctx.lineWidth = openingGuard ? 5 : 2;
-        ctx.beginPath();
-        ctx.roundRect(DESK.x, DESK.y, DESK.w, DESK.h, DESK.r);
-        ctx.stroke();
-
-        // Random Last-Bench Desk Doodles
-        for (const d of state.doodles) {
-          ctx.save();
-          ctx.translate(d.x, d.y);
-          ctx.rotate(d.rot);
-          ctx.scale(d.scale, d.scale);
-          ctx.strokeStyle = d.ink;
-          ctx.fillStyle = d.ink;
-          ctx.lineWidth = 1.8;
-          ctx.lineCap = "round";
-          if (d.kind === "star") {
-            ctx.beginPath();
-            for (let k = 0; k < 5; k++) {
-              const a1 = (k * 4 * Math.PI) / 5 - Math.PI / 2;
-              ctx.lineTo(Math.cos(a1) * 14, Math.sin(a1) * 14);
-            }
-            ctx.closePath(); ctx.stroke();
-          } else if (d.kind === "ttt") {
-            ctx.beginPath();
-            ctx.moveTo(-12, -4); ctx.lineTo(12, -4); ctx.moveTo(-12, 4); ctx.lineTo(12, 4);
-            ctx.moveTo(-4, -12); ctx.lineTo(-4, 12); ctx.moveTo(4, -12); ctx.lineTo(4, 12);
-            ctx.stroke();
-          } else if (d.kind === "spiral") {
-            ctx.beginPath();
-            for (let a = 0; a < Math.PI * 5; a += 0.25) {
-              const r = a * 1.1;
-              ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-            }
-            ctx.stroke();
-          } else if (d.kind === "plane") {
-            ctx.beginPath();
-            ctx.moveTo(-14, 0); ctx.lineTo(14, -6); ctx.lineTo(-2, 10); ctx.closePath(); ctx.stroke();
-          } else if (d.kind === "smiley") {
-            ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
-            ctx.beginPath(); ctx.arc(-4, -3, 1.5, 0, Math.PI * 2); ctx.arc(4, -3, 1.5, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(0, 1, 6, 0.2, Math.PI - 0.2); ctx.stroke();
-          } else if (d.kind === "heart") {
-            ctx.beginPath();
-            ctx.moveTo(0, 6); ctx.bezierCurveTo(-14, -4, -8, -14, 0, -6); ctx.bezierCurveTo(8, -14, 14, -4, 0, 6);
-            ctx.stroke();
-          } else {
-            ctx.font = "16px Patrick Hand, cursive";
-            ctx.fillText(d.text, -24, 4);
-          }
-          ctx.restore();
-        }
-
-        // Water & Spilled Oil puddles
-        for (const pud of state.puddles) {
-          ctx.save();
-          if (pud.kind === "oil") {
-            ctx.fillStyle = "rgba(17, 24, 39, 0.62)";
-            ctx.strokeStyle = "rgba(167, 139, 250, 0.55)";
-          } else {
-            ctx.fillStyle = "rgba(59, 130, 246, 0.28)";
-            ctx.strokeStyle = "rgba(147, 197, 253, 0.55)";
-          }
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(pud.x, pud.y, pud.r, pud.r * 0.78, 0.3, 0, Math.PI * 2);
-          ctx.fill(); ctx.stroke();
-          ctx.restore();
-        }
-
-        // Ink trails left by Aditya's Fountain Pen
-        for (const m of state.inkMarks) {
-          ctx.fillStyle = `rgba(24, 52, 128, ${m.alpha})`;
-          ctx.beginPath();
-          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-
-      function drawPowerUps() {
-        for (const db of state.debuffs) {
-          ctx.save();
-          ctx.translate(db.x, db.y);
-          ctx.fillStyle = "rgba(18, 10, 4, 0.35)";
-          ctx.beginPath(); ctx.arc(2, 4, 18, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#faf5ff";
-          ctx.strokeStyle = db.color;
-          ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.font = "16px sans-serif";
-          ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(db.label, 0, 1);
-          ctx.fillStyle = "rgba(255,250,240,0.92)";
-          ctx.font = "bold 10px Anton, sans-serif";
-          ctx.fillText(db.short, 0, 29);
-          ctx.restore();
-        }
-        for (const pu of state.powerUps) {
-          pu.pulse = (pu.pulse + 0.06) % (Math.PI * 2);
-          const sc = 1 + Math.sin(pu.pulse) * 0.08;
-          ctx.save();
-          ctx.translate(pu.x, pu.y);
-          ctx.scale(sc, sc);
-          ctx.fillStyle = "rgba(18, 10, 4, 0.35)";
-          ctx.beginPath(); ctx.arc(2, 4, pu.r, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#f4efe0";
-          ctx.strokeStyle = pu.color;
-          ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.arc(0, 0, pu.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.font = "17px sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(pu.label, 0, 1);
-          ctx.fillStyle = "#fffaf0";
-          ctx.font = "bold 10px Anton, sans-serif";
-          ctx.fillText(pu.short, 0, pu.r + 11);
-          ctx.restore();
-        }
-      }
-
-      function drawPen(pen) {
-        if (pen.offDesk) return;
-        ctx.save();
-        ctx.translate(pen.x, pen.y);
-        ctx.scale(pen.fallScale, pen.fallScale);
-        ctx.rotate(pen.ang);
-
-        const L = pen.length;
-        const R = pen.radius;
-
-        // Cast shadow
-        ctx.fillStyle = "rgba(12, 6, 2, 0.42)";
-        ctx.beginPath();
-        ctx.roundRect(-L * 0.5 + 4, -R + 8, L, R * 2, R);
-        ctx.fill();
-
-        // Active turn glow
-        if (!state.moving && !state.gameOver && pen.owner === state.turn && (state.mode === "local" || state.turn === 0)) {
-          ctx.strokeStyle = "rgba(244, 239, 224, 0.72)";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.roundRect(-L * 0.5 - 5, -R - 5, L + 10, R * 2 + 10, R + 5);
-          ctx.stroke();
-        }
-
-        const sprite = penImages[pen.id];
-        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-          const drawW = L * 1.12;
-          const drawH = Math.max(R * 2.5, drawW * (sprite.naturalHeight / sprite.naturalWidth));
-          ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
-          // Draw equipped attachments on top of real pen photo
-          const att = pen.attachments || {};
-          if (att.grip === "rubber") {
-            ctx.fillStyle = "rgba(30, 34, 42, 0.82)";
-            ctx.fillRect(L * 0.04, -R * 1.05, 22, R * 2.1);
-          } else if (att.grip === "brass") {
-            ctx.fillStyle = "#e6b96c";
-            ctx.fillRect(L * 0.06, -R * 1.1, 14, R * 2.2);
-          } else if (att.grip === "spike") {
-            ctx.fillStyle = "#bf3b2b";
-            ctx.fillRect(L * 0.04, -R * 1.15, 16, R * 2.3);
-          }
-          const td = pen.tipDir || -1;
-          if (att.tip === "steel" || att.tip === "tungsten") {
-            ctx.fillStyle = att.tip === "steel" ? "#d5dde8" : "#4b5563";
-            ctx.beginPath();
-            ctx.moveTo(td * L * 0.44, -R * 0.65); ctx.lineTo(td * L * 0.58, 0); ctx.lineTo(td * L * 0.44, R * 0.65);
-            ctx.closePath(); ctx.fill();
-          } else if (att.tip === "nib") {
-            ctx.fillStyle = "#f5b041";
-            ctx.beginPath();
-            ctx.moveTo(td * L * 0.44, -R * 0.55); ctx.lineTo(td * L * 0.60, 0); ctx.lineTo(td * L * 0.44, R * 0.55);
-            ctx.closePath(); ctx.fill();
-          }
-          if (att.body === "flames") {
-            ctx.fillStyle = "rgba(239, 68, 68, 0.78)";
-            ctx.fillRect(-L * 0.25, -4, L * 0.34, 8);
-          }
-          ctx.restore();
-          return;
-        }
-
-        // Fallback vector barrel if image is still loading
-        ctx.fillStyle = pen.bodyColor;
-        ctx.beginPath();
-        ctx.roundRect(-L * 0.5, -R, L * 0.78, R * 2, R * 0.6);
-        ctx.fill();
-
-        // Authentic Pen-Specific Details
-        if (pen.id === "reynolds045") {
-          // Blue end-plug & "045" stripe
-          ctx.fillStyle = "#24428f";
-          ctx.fillRect(-L * 0.5, -R * 0.85, 10, R * 1.7);
-          ctx.fillRect(L * 0.04, -R, 14, R * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 9px Arial";
-          ctx.fillText("045", L * 0.045, 3);
-        } else if (pen.id === "pilotv5") {
-          // Clear ink window & silver V5 ring
-          ctx.fillStyle = "#9fb2c9";
-          ctx.fillRect(-L * 0.02, -R * 0.75, 16, R * 1.5);
-          ctx.fillStyle = "#111622";
-          ctx.fillRect(-L * 0.01, -R * 0.55, 10, R * 1.1);
-          ctx.fillStyle = "#d9e1ec";
-          ctx.fillRect(L * 0.18, -R * 0.95, 6, R * 1.9);
-        } else if (pen.id === "montex") {
-          // Gold bands & ribbed grip
-          ctx.fillStyle = "#e6b96c";
-          ctx.fillRect(-L * 0.06, -R, 5, R * 2);
-          ctx.fillRect(L * 0.22, -R, 6, R * 2);
-          ctx.fillStyle = "#c4691a";
-          for (let gx = L * 0.05; gx < L * 0.21; gx += 5) ctx.fillRect(gx, -R * 0.95, 2.5, R * 1.9);
-        } else if (pen.id === "trimax") {
-          // Red ribbed grip & metallic silver collar
-          ctx.fillStyle = "#bf3b2b";
-          ctx.fillRect(L * 0.04, -R * 1.02, L * 0.2, R * 2.04);
-          ctx.fillStyle = "rgba(0,0,0,0.28)";
-          for (let gx = L * 0.06; gx < L * 0.22; gx += 5) ctx.fillRect(gx, -R, 2, R * 2);
-        } else if (pen.id === "cello") {
-          // Visible inner refill & dark rubberized grip
-          ctx.fillStyle = "rgba(255,255,255,0.45)";
-          ctx.fillRect(-L * 0.16, -2.5, L * 0.32, 5);
-          ctx.fillStyle = "#22242a";
-          ctx.fillRect(L * 0.06, -R * 1.03, L * 0.18, R * 2.06);
-        } else if (pen.id === "addo") {
-          // Lime & white gel stripes
-          ctx.fillStyle = "#d9f0a3";
-          ctx.fillRect(-L * 0.05, -R, 10, R * 2);
-          ctx.fillStyle = "#f4efe0";
-          ctx.fillRect(L * 0.08, -R, 6, R * 2);
-        }
-
-        // Conical tip (metallic stepped nose + ballpoint tip)
-        ctx.fillStyle = pen.trimColor;
-        ctx.beginPath();
-        ctx.moveTo(L * 0.28, -R * 0.85);
-        ctx.lineTo(L * 0.52, 0);
-        ctx.lineTo(L * 0.28, R * 0.85);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#222630";
-        ctx.beginPath();
-        ctx.arc(L * 0.51, 0, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Cap / Grip
-        ctx.fillStyle = pen.capColor;
-        ctx.beginPath();
-        ctx.roundRect(-L * 0.52, -R * 1.05, L * 0.34, R * 2.1, R * 0.6);
-        ctx.fill();
-
-        // Pocket Clip
-        ctx.fillStyle = pen.trimColor;
-        ctx.fillRect(-L * 0.44, -R * 1.25, L * 0.28, 3.5);
-
-        // Specular highlight
-        ctx.fillStyle = "rgba(255,255,255,0.32)";
-        ctx.fillRect(-L * 0.45, -R * 0.55, L * 0.68, R * 0.38);
-
-        ctx.restore();
-      }
-
-      function drawAimArrow() {
-        if (!state.drag) return;
-        const { pen, curX, curY } = state.drag;
-        const dx = pen.x - curX;
-        const dy = pen.y - curY;
-        const dist = Math.min(150, Math.hypot(dx, dy));
-        if (dist < 10) return;
-        const ang = Math.atan2(dy, dx);
-        const endX = pen.x + Math.cos(ang) * dist * 1.15;
-        const endY = pen.y + Math.sin(ang) * dist * 1.15;
-
-        ctx.save();
-        ctx.strokeStyle = "#f4efe0";
-        ctx.lineWidth = 4;
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        ctx.moveTo(pen.x, pen.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // Arrowhead
-        ctx.setLineDash([]);
-        ctx.fillStyle = "#c4691a";
-        ctx.translate(endX, endY);
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(10, 0);
-        ctx.lineTo(-8, -7);
-        ctx.lineTo(-8, 7);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawObstacles() {
-        for (const ob of state.obstacles) {
-          ctx.save();
-          ctx.translate(ob.x, ob.y);
-          ctx.fillStyle = "rgba(14, 7, 2, 0.42)";
-          ctx.beginPath(); ctx.arc(3, 6, ob.r, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = ob.color;
-          ctx.strokeStyle = "#f4efe0";
-          ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(0, 0, ob.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = "#fffaf0";
-          ctx.font = "bold 11px Anton, sans-serif";
-          ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(ob.label, 0, 1);
-          ctx.restore();
-        }
-      }
-
-      function loop() {
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-        ctx.clearRect(0, 0, W, H);
-        drawDesk();
-        drawObstacles();
-        drawPowerUps();
+      // --- Main 3D Render Loop ---
+      function loop(now) {
         stepPhysics();
-        for (const p of state.pens) drawPen(p);
-        drawAimArrow();
 
-        for (const s of state.sparks) {
-          ctx.globalAlpha = s.life;
-          ctx.fillStyle = s.color;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, 3.5 * s.life, 0, Math.PI * 2);
-          ctx.fill();
+        // Sync 3D Pen Meshes
+        for (const p of state.pens) {
+          if (!p.mesh) continue;
+          p.mesh.visible = !p.offDesk;
+          p.mesh.position.set(p.x, p.posY, p.y);
+          p.mesh.rotation.y = -p.ang;
+          p.mesh.rotation.z = p.falling ? Math.sin(now * 0.015) * 0.45 : 0;
+          const ring = p.mesh.getObjectByName("turnRing");
+          if (ring) ring.visible = !state.moving && !state.gameOver && p.owner === state.turn && (state.mode === "local" || state.turn === 0);
         }
-        ctx.globalAlpha = 1;
+
+        // Spin floating power-ups
+        for (const pu of state.powerUps) if (pu.mesh) { pu.mesh.rotation.y += 0.03; pu.mesh.position.y = 8 + Math.sin(now * 0.005) * 3; }
+        for (const db of state.debuffs) if (db.mesh) { db.mesh.rotation.y -= 0.025; }
+
+        // Opening rail visibility
+        railLine.visible = state.phase === "duel" && state.turnCount <= 2;
+
+        // Smooth camera interpolation (3D vs Top View)
+        const targetPos = state.viewMode === "3d" ? new THREE.Vector3(0, 560, 440) : new THREE.Vector3(0, 740, 2);
+        camera.position.lerp(targetPos, 0.12);
+        camera.lookAt(0, 0, state.viewMode === "3d" ? 15 : 0);
+
+        renderer.render(scene, camera);
         requestAnimationFrame(loop);
       }
 
-      // --- Pointer / Slingshot Flick Controls ---
-      function toWorld(e) {
-        const rect = canvas.getBoundingClientRect();
-        return {
-          x: ((e.clientX - rect.left) / rect.width) * W,
-          y: ((e.clientY - rect.top) / rect.height) * H
-        };
+      // --- 3D Raycasted Slingshot Controls ---
+      const raycaster = new THREE.Raycaster();
+      const deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const pointerNDC = new THREE.Vector2();
+      const hitPoint = new THREE.Vector3();
+
+      function toDeskWorld(e) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        raycaster.ray.intersectPlane(deskPlane, hitPoint);
+        return { x: hitPoint.x, y: hitPoint.z };
       }
 
-      canvas.addEventListener("pointerdown", (e) => {
+      const powerPill = document.getElementById("powerPill");
+
+      host.addEventListener("pointerdown", (e) => {
         if (state.moving || state.gameOver) return;
         if (state.mode !== "local" && state.turn === 1) return;
-        const pt = toWorld(e);
+        const pt = toDeskWorld(e);
         const activePen = state.pens[state.turn];
         if (!activePen || activePen.falling) return;
-
-        // Generous grab radius around the active pen
-        if (Math.hypot(pt.x - activePen.x, pt.y - activePen.y) <= activePen.length * 0.65) {
-          canvas.setPointerCapture(e.pointerId);
+        if (Math.hypot(pt.x - activePen.x, pt.y - activePen.y) <= activePen.length * 0.72) {
           state.drag = { pen: activePen, curX: pt.x, curY: pt.y };
         }
       });
 
-      canvas.addEventListener("pointermove", (e) => {
+      window.addEventListener("pointermove", (e) => {
         if (!state.drag) return;
-        const pt = toWorld(e);
-        state.drag.curX = pt.x;
-        state.drag.curY = pt.y;
+        const pt = toDeskWorld(e);
+        state.drag.curX = pt.x; state.drag.curY = pt.y;
+        const dx = state.drag.pen.x - pt.x, dy = state.drag.pen.y - pt.y;
+        const dist = Math.min(150, Math.hypot(dx, dy));
+        if (dist >= 12) {
+          const pct = Math.round((dist / 150) * 100);
+          powerPill.textContent = `${state.shotMode === "shove" ? "SHOVE" : "FLICK"} ${pct}%`;
+          powerPill.classList.add("show");
+          const ang = Math.atan2(dy, dx);
+          const len = dist * 1.15;
+          aimGroup.visible = true;
+          aimGroup.position.set(state.drag.pen.x, 14, state.drag.pen.y);
+          aimGroup.rotation.y = -ang;
+          aimShaft.scale.x = len;
+          aimShaft.position.x = len * 0.5;
+          aimHead.position.x = len + 8;
+        } else {
+          aimGroup.visible = false;
+          powerPill.classList.remove("show");
+        }
       });
 
-      canvas.addEventListener("pointerup", () => {
+      window.addEventListener("pointerup", () => {
         if (!state.drag) return;
         const { pen, curX, curY } = state.drag;
         state.drag = null;
-        const dx = pen.x - curX;
-        const dy = pen.y - curY;
+        aimGroup.visible = false;
+        powerPill.classList.remove("show");
+
+        const dx = pen.x - curX, dy = pen.y - curY;
         const dist = Math.min(150, Math.hypot(dx, dy));
         if (dist < 12) return;
 
-        // Real Physics: a = F / m (heavier pens launch slower!)
-        const force = (dist / 150) * 21.5 * pen.power;
+        const isShove = state.shotMode === "shove";
+        const baseF = isShove ? 16.5 : 21.5;
+        const force = (dist / 150) * baseF * pen.power;
         const speed = Math.min(26, force / pen.mass);
         const ang = Math.atan2(dy, dx);
-        pen.vx = Math.cos(ang) * speed;
-        pen.vy = Math.sin(ang) * speed;
+        pen.vx = Math.cos(ang) * speed; pen.vy = Math.sin(ang) * speed;
         pen.omega = state.spinMode !== 0
-          ? state.spinMode * 0.22 * (dist / 150)
-          : ((Math.random() - 0.5) * 0.12) * (dist / 150);
+          ? state.spinMode * (isShove ? 0.08 : 0.22) * (dist / 150)
+          : ((Math.random() - 0.5) * (isShove ? 0.04 : 0.12)) * (dist / 150);
         if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower * Math.pow(1.35, pen.buffs.turbo); }
-        state.turnCount++;
-        state.moving = true;
-        sfx.flick();
-        setCoach("Nice flick!");
+        state.turnCount++; state.moving = true; sfx.flick();
+        setCoach(isShove ? "Steady shove!" : "Nice flick!");
       });
 
-      // --- Pen Selection, Workshop & Rivals Modals ---
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // --- Modals & Controls ---
       function renderPenGrid() {
         const grid = document.getElementById("penGrid");
         grid.innerHTML = "";
@@ -1686,10 +1519,7 @@
             </div>
             <div class="pen-card-name">${p.name}</div>
             <div class="pen-card-sub">${p.desc}</div>
-            <div class="pen-stats">
-              <span>Mass: ${p.mass.toFixed(1)}</span>
-              <span>Power: ${p.power.toFixed(1)}</span>
-            </div>
+            <div class="pen-stats"><span>Mass: ${p.mass.toFixed(1)}</span><span>Force: ${p.power.toFixed(1)}</span></div>
           `;
           card.onclick = () => {
             state.p1PenId = p.id;
@@ -1710,16 +1540,10 @@
           btns.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;";
           ATTACHMENTS[slot].forEach(opt => {
             const b = document.createElement("button");
-            const active = state.custom[slot] === opt.id;
-            b.className = "desk-btn" + (active ? " primary" : "");
+            b.className = "desk-btn" + (state.custom[slot] === opt.id ? " primary" : "");
             b.style.fontSize = "13px";
             b.textContent = `${opt.name} (${opt.desc})`;
-            b.onclick = () => {
-              state.custom[slot] = opt.id;
-              saveCustom();
-              renderCustomGrid();
-              resetRound();
-            };
+            b.onclick = () => { state.custom[slot] = opt.id; saveCustom(); renderCustomGrid(); resetRound(); };
             btns.appendChild(b);
           });
           row.appendChild(btns);
@@ -1747,9 +1571,7 @@
             <button class="champ-badge next">Fight!</button>
           `;
           row.querySelector("button.next").onclick = () => {
-            state.mode = "champ";
-            state.selectedRivalIdx = idx;
-            state.p2PenId = r.penId;
+            state.mode = "champ"; state.selectedRivalIdx = idx; state.p2PenId = r.penId;
             document.getElementById("champModal").classList.remove("show");
             resetRound();
           };
@@ -1757,66 +1579,41 @@
         });
       }
 
-      document.getElementById("btnCustomize").addEventListener("click", () => {
-        renderCustomGrid();
-        document.getElementById("customModal").classList.add("show");
-      });
-      document.getElementById("btnResetCustom").addEventListener("click", () => {
-        state.custom = { grip: "none", tip: "none", body: "none" };
-        saveCustom();
-        renderCustomGrid();
-        resetRound();
-      });
-      document.getElementById("btnObstacles").addEventListener("click", () => {
-        state.obstaclesEnabled = !state.obstaclesEnabled;
-        resetRound();
-      });
-      document.getElementById("btnSpin").addEventListener("click", () => {
-        state.spinMode = state.spinMode === 0 ? -1 : (state.spinMode === -1 ? 1 : 0);
-        updateHUD();
-      });
-
-      document.getElementById("btnChamp").addEventListener("click", () => {
-        renderChampLadder();
-        document.getElementById("champModal").classList.add("show");
-      });
+      document.getElementById("btnChamp").addEventListener("click", () => { renderChampLadder(); document.getElementById("champModal").classList.add("show"); });
       document.getElementById("btnResetLadder").addEventListener("click", () => {
-        state.champ = { stage: 0, unlocked: ["reynolds045"] };
-        state.selectedRivalIdx = 0;
-        state.p1PenId = "reynolds045";
-        saveChampProgress();
-        renderChampLadder();
-        resetRound();
+        state.champ = { stage: 0, unlocked: ["reynolds045"] }; state.selectedRivalIdx = 0; state.p1PenId = "reynolds045";
+        saveChampProgress(); renderChampLadder(); resetRound();
       });
-      document.getElementById("btnPens").addEventListener("click", () => {
-        renderPenGrid();
-        document.getElementById("pensModal").classList.add("show");
-      });
+      document.getElementById("btnPens").addEventListener("click", () => { renderPenGrid(); document.getElementById("pensModal").classList.add("show"); });
+      document.getElementById("btnCustomize").addEventListener("click", () => { renderCustomGrid(); document.getElementById("customModal").classList.add("show"); });
+      document.getElementById("btnResetCustom").addEventListener("click", () => { state.custom = { grip: "none", tip: "none", body: "none" }; saveCustom(); renderCustomGrid(); resetRound(); });
       document.getElementById("btnReset").addEventListener("click", resetRound);
       document.getElementById("btnPlayAgain").addEventListener("click", resetRound);
       document.getElementById("btnMode").addEventListener("click", () => {
         const order = ["champ", "ai", "local"];
         state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
-        state.scores = [0, 0];
-        resetRound();
+        state.scores = [0, 0]; resetRound();
       });
+      document.getElementById("btnShotMode").addEventListener("click", () => { state.shotMode = state.shotMode === "flick" ? "shove" : "flick"; updateHUD(); });
+      document.getElementById("btnView").addEventListener("click", () => { state.viewMode = state.viewMode === "3d" ? "top" : "3d"; updateHUD(); });
       document.getElementById("btnPowerUps").addEventListener("click", () => {
         state.powerUpsEnabled = !state.powerUpsEnabled;
-        if (!state.powerUpsEnabled) { state.powerUps = []; state.debuffs = []; }
+        if (!state.powerUpsEnabled) { state.powerUps = []; state.debuffs = []; rebuildItemsAndObstacles(); }
         else if (state.powerUps.length === 0) spawnPowerUp();
         updateHUD();
       });
-      document.getElementById("btnSound").addEventListener("click", () => {
-        soundEnabled = !soundEnabled;
-        document.getElementById("btnSound").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
-      });
-      document.querySelectorAll("[data-close]").forEach(btn => {
-        btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.remove("show"));
-      });
-      document.querySelectorAll(".modal-backdrop").forEach(bd => {
-        bd.addEventListener("click", (e) => {
-          if (e.target === bd) bd.classList.remove("show");
-        });
+      document.getElementById("btnObstacles").addEventListener("click", () => { state.obstaclesEnabled = !state.obstaclesEnabled; resetRound(); });
+      document.getElementById("btnSpin").addEventListener("click", () => { state.spinMode = state.spinMode === 0 ? -1 : (state.spinMode === -1 ? 1 : 0); updateHUD(); });
+      document.getElementById("btnSound").addEventListener("click", () => { soundEnabled = !soundEnabled; document.getElementById("btnSound").textContent = `Sound: ${soundEnabled ? "On" : "Off"}`; });
+      document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => document.getElementById(btn.getAttribute("data-close")).classList.remove("show")));
+      document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", (e) => { if (e.target === bd) bd.classList.remove("show"); }));
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "f") { state.shotMode = "flick"; updateHUD(); }
+        else if (k === "s") { state.shotMode = "shove"; updateHUD(); }
+        else if (k === "v") { state.viewMode = state.viewMode === "3d" ? "top" : "3d"; updateHUD(); }
+        else if (k === "r") resetRound();
       });
 
       resetRound();
@@ -1825,4 +1622,3 @@
   </script>
 </body>
 </html>
-
