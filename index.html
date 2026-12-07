@@ -1690,6 +1690,13 @@
       // --- Controls & Extras ---
       function showVictory(winner) {
         const isLocal = state.mode === "local";
+        if (winner === 0 && !isLocal) {
+          try {
+            const s = JSON.parse(localStorage.getItem("lastbench_stats_v1")) || { pfWins: 0, pfKos: 0, pfStreak: 0, pfBestStreak: 0, pfFastestKo: 0, pfSurvivalBest: 0, chopWins: 0 };
+            s.chopWins = (s.chopWins || 0) + 1;
+            localStorage.setItem("lastbench_stats_v1", JSON.stringify(s));
+          } catch {}
+        }
         $("victoryStamp").textContent = winner === 0 ? (isLocal ? "PLAYER 1 WINS!" : "YOU WIN!") : (isLocal ? "PLAYER 2 WINS!" : "RIVAL WINS!");
         $("victorySub").textContent = winner === 0 ? "Both opponent hands tucked into fists." : "Both your hands were eliminated on the last bench.";
         $("victoryModal").classList.add("show");
