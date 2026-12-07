@@ -1029,7 +1029,7 @@
       <div class="rule-row">
         <div>
           <div class="rule-name">Even Splits Only</div>
-          <div class="rule-desc">Only allow splitting evenly so both hands match (e.g. 4 &amp; 0 → 2 &amp; 2, 3 &amp; 1 → 2 &amp; 2). Prevents infinite stall loops!</div>
+          <div class="rule-desc">Only allow splitting if one hand is 0 (OUT) and the other hand has an even number (e.g. 4 &amp; 0 → 2 &amp; 2, 2 &amp; 0 → 1 &amp; 1).</div>
         </div>
         <label class="toggle-switch"><input type="checkbox" id="optEvenSplits" checked /><span class="toggle-slider"></span></label>
       </div>
@@ -1318,6 +1318,11 @@
         const [a, b] = handPair;
         const total = a + b;
         if (total === 0) return [];
+        if (rules.evenSplitsOnly) {
+          if ((a !== 0 && b !== 0) || total % 2 !== 0) return [];
+          const half = total / 2;
+          return [{ l: half, r: half, isSuicide: false }];
+        }
         const results = [];
         for (let l = 0; l <= total; l++) {
           const r = total - l;

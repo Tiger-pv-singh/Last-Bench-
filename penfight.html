@@ -435,7 +435,7 @@
         { id: "addo",        name: "Addo Gel",         desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
         { id: "uniball",     name: "Uni-ball Eye",     desc: "Smooth liquid-ink roller. High glide & precision.", mass: 1.18, power: 1.09, friction: 0.963, bodyColor: "#50565c", capColor: "#2c3136", trimColor: "#cfd6e2", length: 134, radius: 10 },
         { id: "writometer",  name: "Flair Writo-Meter",desc: "Jumbo tank! Huge ink reservoir & long reach.", mass: 1.42, power: 0.98, friction: 0.950, bodyColor: "#6e737b", capColor: "#24428f", trimColor: "#e2e6ec", length: 146, radius: 11.5 },
-        { id: "waterbottle", name: "Arjan's Bottle",   desc: "BOSS WEAPON! Massive Milton steel bottle.", mass: 2.75, power: 0.88, friction: 0.938, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
+        { id: "waterbottle", name: "Arjan's Bottle",   desc: "BOSS WEAPON! 10x heavier than Montex.", mass: 16.5, power: 11.2, friction: 0.942, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
       ];
 
       // --- Preload Actual Pen Pictures ---
@@ -504,10 +504,15 @@
       ];
 
       const POWERUP_TYPES = [
-        { id: "turbo",  label: "⚡", name: "Turbo Flick",  color: "#f59e0b", desc: "1.45x flick power!" },
-        { id: "heavy",  label: "🪨", name: "Heavyweight",  color: "#8d6e63", desc: "2x mass & knockback!" },
-        { id: "shield", label: "🛡️", name: "Edge Shield",  color: "#3b82f6", desc: "Saved from 1 edge drop!" },
-        { id: "shock",  label: "💥", name: "Shockwave",    color: "#ef4444", desc: "Blasts rival on hit!" }
+        { id: "turbo",  label: "⚡", short: "+35% SPD",  name: "Turbo Flick",  color: "#f59e0b", desc: "Stacks +35% speed!" },
+        { id: "heavy",  label: "🪨", short: "+60% MASS", name: "Heavyweight",  color: "#8d6e63", desc: "Stacks +60% mass!" },
+        { id: "shield", label: "🛡️", short: "SHIELD",    name: "Edge Shield",  color: "#3b82f6", desc: "Saves 1 edge fall (stacks)!" },
+        { id: "shock",  label: "💥", short: "BLAST",     name: "Shockwave",    color: "#ef4444", desc: "Blasts rival on hit (stacks)!" }
+      ];
+
+      const DEBUFF_TYPES = [
+        { id: "oil",  label: "🛢️", short: "OIL SLIP",  name: "Oil Slick",  color: "#1f2937", desc: "Super slippery! Lose traction." },
+        { id: "skip", label: "⏭️", short: "SKIP TURN", name: "Turn Skip",  color: "#9333ea", desc: "Skips next turn!" }
       ];
 
       function loadChampProgress() {
@@ -573,6 +578,7 @@
         spinMode: 0, // 0 = off, -1 = left, 1 = right
         obstacles: [],
         powerUps: [],
+        debuffs: [],
         puddles: [],
         doodles: [],
         inkMarks: [],
@@ -619,6 +625,7 @@
           ang,
           omega: 0,
           buffs: { turbo: 0, heavy: 0, shield: 0, shock: 0 },
+          skipTurns: 0,
           falling: false,
           fallScale: 1,
           offDesk: false
@@ -630,15 +637,26 @@
       }
 
       function spawnPowerUp() {
-        if (!state.powerUpsEnabled || state.phase !== "duel" || state.powerUps.length >= 2) return;
-        const spec = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
-        state.powerUps.push({
-          ...spec,
-          x: DESK.x + 120 + Math.random() * (DESK.w - 240),
-          y: DESK.y + 90 + Math.random() * (DESK.h - 180),
-          r: 18,
-          pulse: 0
-        });
+        if (!state.powerUpsEnabled || state.phase !== "duel") return;
+        if (state.powerUps.length < 2) {
+          const spec = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+          state.powerUps.push({
+            ...spec,
+            x: DESK.x + 120 + Math.random() * (DESK.w - 240),
+            y: DESK.y + 90 + Math.random() * (DESK.h - 180),
+            r: 18,
+            pulse: 0
+          });
+        }
+        if (state.debuffs.length < 2 && Math.random() < 0.75) {
+          const dspec = DEBUFF_TYPES[Math.floor(Math.random() * DEBUFF_TYPES.length)];
+          state.debuffs.push({
+            ...dspec,
+            x: DESK.x + 120 + Math.random() * (DESK.w - 240),
+            y: DESK.y + 90 + Math.random() * (DESK.h - 180),
+            r: dspec.id === "oil" ? 26 : 18
+          });
+        }
       }
 
       function generateDeskDoodles() {
@@ -675,6 +693,7 @@
         state.tieShots = [false, false];
         state.turnCount = 0;
         state.powerUps = [];
+        state.debuffs = [];
         state.puddles = [];
         state.inkMarks = [];
         state.doodles = generateDeskDoodles();
@@ -829,9 +848,10 @@
 
             if (step === SUBSTEPS - 1) {
               if (p.inkTrail && Math.hypot(p.vx, p.vy) > 0.35) {
-                const nibX = p.x + Math.cos(p.ang) * (p.length * 0.45);
-                const nibY = p.y + Math.sin(p.ang) * (p.length * 0.45);
-                state.inkMarks.push({ x: nibX, y: nibY, r: 2.2 + Math.random() * 2.2, alpha: 0.72 });
+                // Nib is on the -X side of the pen sprite
+                const nibX = p.x - Math.cos(p.ang) * (p.length * 0.48);
+                const nibY = p.y - Math.sin(p.ang) * (p.length * 0.48);
+                state.inkMarks.push({ x: nibX, y: nibY, r: 2.3 + Math.random() * 2.1, alpha: 0.75 });
                 if (state.inkMarks.length > 260) state.inkMarks.shift();
               }
 
@@ -857,18 +877,36 @@
                 }
               }
 
-              // Power-up pickup check
+              // Power-up pickup check (stackable!)
               if (state.powerUpsEnabled && state.phase === "duel") {
                 for (let pi = state.powerUps.length - 1; pi >= 0; pi--) {
                   const pu = state.powerUps[pi];
                   if (Math.hypot(p.x - pu.x, p.y - pu.y) < p.radius + pu.r + 14) {
                     p.buffs[pu.id] = (p.buffs[pu.id] || 0) + 1;
-                    p.mass = p.baseMass * (p.buffs.heavy > 0 ? 2.0 : 1.0);
-                    p.power = p.basePower * (p.buffs.turbo > 0 ? 1.42 : 1.0);
+                    p.mass = p.baseMass * Math.pow(1.6, p.buffs.heavy);
+                    p.power = p.basePower * Math.pow(1.35, p.buffs.turbo);
                     spawnSparks(pu.x, pu.y, pu.color, 18);
                     playTone(720, 0.12, "sine", 0.14, 1040);
-                    setCoach(`${p.owner === 0 ? "You" : "Rival"} picked up ${pu.name}! (${pu.desc})`);
+                    setCoach(`${p.owner === 0 ? "You" : "Rival"} stacked ${pu.name} (x${p.buffs[pu.id]})! ${pu.desc}`);
                     state.powerUps.splice(pi, 1);
+                  }
+                }
+                // Debuff check (Oil Slick & Turn Skip Trap)
+                for (let di = state.debuffs.length - 1; di >= 0; di--) {
+                  const db = state.debuffs[di];
+                  if (Math.hypot(p.x - db.x, p.y - db.y) < p.radius + db.r + 8) {
+                    if (db.id === "oil") {
+                      if (Math.hypot(p.vx, p.vy) > 0.4) {
+                        p.vx *= 1.045; p.vy *= 1.045; p.omega += (Math.random() - 0.5) * 0.04;
+                        if (Math.random() < 0.3) spawnSparks(p.x, p.y, "#374151", 2);
+                      }
+                    } else if (db.id === "skip") {
+                      p.skipTurns++;
+                      spawnSparks(db.x, db.y, db.color, 18);
+                      playTone(190, 0.22, "sawtooth", 0.14, 110);
+                      setCoach(`${p.owner === 0 ? "You" : "Rival"} hit a Turn Skip trap!`);
+                      state.debuffs.splice(di, 1);
+                    }
                   }
                 }
               }
@@ -1030,10 +1068,12 @@
           if (newlyWon) state.champ.unlocked.push(r.penId);
           if (state.champ.stage < RIVALS.length - 1) {
             state.champ.stage++;
+            state.selectedRivalIdx = state.champ.stage;
             stamp = `BEAT ${r.name.toUpperCase()}!`;
             sub = newlyWon ? `You won their ${wonPen.name}! Next up: ${currentRival().name}.` : `Stage ${r.stage} cleared! Next up: ${currentRival().name}.`;
           } else {
             state.champ.stage = RIVALS.length;
+            state.selectedRivalIdx = RIVALS.length - 1;
             stamp = "CLASS CHAMPION!";
             sub = newlyWon ? `You beat ${r.name} and claimed the ${wonPen.name}!` : `You defended your Last-Bench Championship!`;
           }
@@ -1094,9 +1134,14 @@
           if (p0Out || p1Out) {
             handleRoundWin(p1Out ? 0 : 1);
           } else {
-            if (state.powerUpsEnabled && Math.random() < 0.45) spawnPowerUp();
+            if (state.powerUpsEnabled && Math.random() < 0.48) spawnPowerUp();
             state.turn = 1 - state.turn;
-            if (state.mode !== "local" && state.turn === 1) {
+            if (state.pens[state.turn].skipTurns > 0) {
+              state.pens[state.turn].skipTurns--;
+              const skippedName = state.turn === 0 ? "Your" : (state.mode === "champ" ? `${currentRival().name}'s` : "Rival's");
+              state.turn = 1 - state.turn;
+              setCoach(`${skippedName} turn was SKIPPED!`);
+            } else if (state.mode !== "local" && state.turn === 1) {
               setCoach(`${state.mode === "champ" ? currentRival().name : "Rival"} is lining up a flick...`);
               state.aiTimer = setTimeout(runAIFlick, 650);
             } else {
@@ -1138,7 +1183,9 @@
         const dx = aimX - aiPen.x;
         const dy = aimY - aiPen.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const speed = Math.min(18.5, Math.max(11, dist * 0.055)) * aiPen.power;
+        // Real Physics a = F / m
+        const force = Math.min(20, Math.max(12, dist * 0.06)) * aiPen.power;
+        const speed = Math.min(26, force / aiPen.mass);
         const maxJitter = state.mode === "champ" ? currentRival().jitter : 0.12;
         const jitter = (Math.random() - 0.5) * maxJitter;
         const ang = Math.atan2(dy, dx) + jitter;
@@ -1299,6 +1346,28 @@
       }
 
       function drawPowerUps() {
+        for (const db of state.debuffs) {
+          ctx.save();
+          ctx.translate(db.x, db.y);
+          if (db.id === "oil") {
+            ctx.fillStyle = "rgba(17, 24, 39, 0.65)";
+            ctx.strokeStyle = "rgba(167, 139, 250, 0.5)";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 0, db.r, db.r * 0.72, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else {
+            ctx.fillStyle = "#faf5ff";
+            ctx.strokeStyle = db.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(0, 0, db.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          ctx.font = "16px sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(db.label, 0, 0);
+          ctx.fillStyle = "rgba(255,250,240,0.92)";
+          ctx.font = "bold 10px Anton, sans-serif";
+          ctx.fillText(db.short, 0, db.r + 10);
+          ctx.restore();
+        }
         for (const pu of state.powerUps) {
           pu.pulse = (pu.pulse + 0.06) % (Math.PI * 2);
           const sc = 1 + Math.sin(pu.pulse) * 0.08;
@@ -1311,10 +1380,13 @@
           ctx.strokeStyle = pu.color;
           ctx.lineWidth = 3;
           ctx.beginPath(); ctx.arc(0, 0, pu.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.font = "18px sans-serif";
+          ctx.font = "17px sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(pu.label, 0, 1);
+          ctx.fillStyle = "#fffaf0";
+          ctx.font = "bold 10px Anton, sans-serif";
+          ctx.fillText(pu.short, 0, pu.r + 11);
           ctx.restore();
         }
       }
@@ -1572,14 +1644,16 @@
         const dist = Math.min(150, Math.hypot(dx, dy));
         if (dist < 12) return;
 
-        const power = (dist / 150) * 18.5 * pen.power;
+        // Real Physics: a = F / m (heavier pens launch slower!)
+        const force = (dist / 150) * 21.5 * pen.power;
+        const speed = Math.min(26, force / pen.mass);
         const ang = Math.atan2(dy, dx);
-        pen.vx = Math.cos(ang) * power;
-        pen.vy = Math.sin(ang) * power;
+        pen.vx = Math.cos(ang) * speed;
+        pen.vy = Math.sin(ang) * speed;
         pen.omega = state.spinMode !== 0
           ? state.spinMode * 0.22 * (dist / 150)
           : ((Math.random() - 0.5) * 0.12) * (dist / 150);
-        if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower; }
+        if (pen.buffs.turbo > 0) { pen.buffs.turbo--; pen.power = pen.basePower * Math.pow(1.35, pen.buffs.turbo); }
         state.turnCount++;
         state.moving = true;
         sfx.flick();
@@ -1695,6 +1769,7 @@
       });
       document.getElementById("btnResetLadder").addEventListener("click", () => {
         state.champ = { stage: 0, unlocked: ["reynolds045"] };
+        state.selectedRivalIdx = 0;
         state.p1PenId = "reynolds045";
         saveChampProgress();
         renderChampLadder();
@@ -1714,7 +1789,7 @@
       });
       document.getElementById("btnPowerUps").addEventListener("click", () => {
         state.powerUpsEnabled = !state.powerUpsEnabled;
-        if (!state.powerUpsEnabled) state.powerUps = [];
+        if (!state.powerUpsEnabled) { state.powerUps = []; state.debuffs = []; }
         else if (state.powerUps.length === 0) spawnPowerUp();
         updateHUD();
       });
