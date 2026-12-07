@@ -426,16 +426,16 @@
     (() => {
       // --- Pen Roster (Inspired by Classic School Pens) ---
       const PENS = [
-        { id: "reynolds045", name: "Reynolds 045",  desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.15, power: 1.0,  friction: 0.955, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
-        { id: "pilotv5",     name: "Pilot V5",      desc: "Fast needle-tip. Quick speed, lighter hit.", mass: 0.95, power: 1.14, friction: 0.96,  bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
-        { id: "fountain",    name: "Fountain Pen",  desc: "Aditya's signature nib! Leaves a royal blue ink trail.", mass: 1.32, power: 1.02, friction: 0.952, inkTrail: true, bodyColor: "#1d4e89", capColor: "#12345e", trimColor: "#dce4f0", length: 136, radius: 10.5 },
-        { id: "montex",      name: "Montex Megatop",desc: "Heavyweight tank. Crushing knockback.", mass: 1.65, power: 0.92, friction: 0.948, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
-        { id: "trimax",      name: "Reynolds Trimax",desc: "Championship gel. Crisp spin & power.", mass: 1.30, power: 1.08, friction: 0.956, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
-        { id: "cello",       name: "Cello Gripper",    desc: "Rubberized grip. High control, low slide.", mass: 1.10, power: 1.04, friction: 0.945, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
-        { id: "addo",        name: "Addo Gel",         desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
-        { id: "uniball",     name: "Uni-ball Eye",     desc: "Smooth liquid-ink roller. High glide & precision.", mass: 1.18, power: 1.09, friction: 0.963, bodyColor: "#50565c", capColor: "#2c3136", trimColor: "#cfd6e2", length: 134, radius: 10 },
-        { id: "writometer",  name: "Flair Writo-Meter",desc: "Jumbo tank! Huge ink reservoir & long reach.", mass: 1.42, power: 0.98, friction: 0.950, bodyColor: "#6e737b", capColor: "#24428f", trimColor: "#e2e6ec", length: 146, radius: 11.5 },
-        { id: "waterbottle", name: "Arjan's Bottle",   desc: "BOSS WEAPON! 10x heavier than Montex.", mass: 16.5, power: 11.2, friction: 0.942, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
+        { id: "reynolds045", name: "Reynolds 045",  desc: "Classic blue-cap legend. Balanced & steady.", mass: 1.15, power: 1.0,  friction: 0.955, tipDir: -1, bodyColor: "#f0efe9", capColor: "#24428f", trimColor: "#cfd6e2", length: 132, radius: 10 },
+        { id: "pilotv5",     name: "Pilot V5",      desc: "Fast needle-tip. Quick speed, lighter hit.", mass: 0.95, power: 1.14, friction: 0.96,  tipDir: -1, bodyColor: "#273043", capColor: "#1d2433", trimColor: "#b8c2d1", length: 128, radius: 9 },
+        { id: "fountain",    name: "Fountain Pen",  desc: "Aditya's signature nib! Leaves a royal blue ink trail.", mass: 1.32, power: 1.02, friction: 0.952, tipDir: -1, inkTrail: true, bodyColor: "#1d4e89", capColor: "#12345e", trimColor: "#dce4f0", length: 136, radius: 10.5 },
+        { id: "montex",      name: "Montex Megatop",desc: "Heavyweight tank. Crushing knockback.", mass: 1.65, power: 0.92, friction: 0.948, tipDir: -1, bodyColor: "#2b2520", capColor: "#c4691a", trimColor: "#e6b96c", length: 140, radius: 12 },
+        { id: "trimax",      name: "Reynolds Trimax",desc: "Championship gel. Crisp spin & power.", mass: 1.30, power: 1.08, friction: 0.956, tipDir: -1, bodyColor: "#1f5a6e", capColor: "#bf3b2b", trimColor: "#d9e1e8", length: 136, radius: 11 },
+        { id: "cello",       name: "Cello Gripper",    desc: "Rubberized grip. High control, low slide.", mass: 1.10, power: 1.04, friction: 0.945, tipDir: -1, bodyColor: "#bf3b2b", capColor: "#8f2317", trimColor: "#22242a", length: 130, radius: 10 },
+        { id: "addo",        name: "Addo Gel",         desc: "Bouncy lightweight. Wild ricochets.", mass: 0.92, power: 1.16, friction: 0.962, tipDir: -1, bodyColor: "#397a4f", capColor: "#245435", trimColor: "#f4efe0", length: 126, radius: 9.5 },
+        { id: "uniball",     name: "Uni-ball Eye",     desc: "Smooth liquid-ink roller. High glide & precision.", mass: 1.18, power: 1.09, friction: 0.963, tipDir: 1, bodyColor: "#50565c", capColor: "#2c3136", trimColor: "#cfd6e2", length: 134, radius: 10 },
+        { id: "writometer",  name: "Flair Writo-Meter",desc: "Jumbo tank! Huge ink reservoir & long reach.", mass: 1.42, power: 0.98, friction: 0.950, tipDir: -1, bodyColor: "#6e737b", capColor: "#24428f", trimColor: "#e2e6ec", length: 146, radius: 11.5 },
+        { id: "waterbottle", name: "Arjan's Bottle",   desc: "BOSS WEAPON! 10x heavier than Montex.", mass: 16.5, power: 11.2, friction: 0.942, tipDir: 1, isBoss: true, bodyColor: "#263d34", capColor: "#a5acb3", trimColor: "#d7dde3", length: 150, radius: 22 }
       ];
 
       // --- Preload Actual Pen Pictures ---
@@ -848,9 +848,9 @@
 
             if (step === SUBSTEPS - 1) {
               if (p.inkTrail && Math.hypot(p.vx, p.vy) > 0.35) {
-                // Nib is on the -X side of the pen sprite
-                const nibX = p.x - Math.cos(p.ang) * (p.length * 0.48);
-                const nibY = p.y - Math.sin(p.ang) * (p.length * 0.48);
+                const dir = p.tipDir || -1;
+                const nibX = p.x + Math.cos(p.ang) * (p.length * 0.48 * dir);
+                const nibY = p.y + Math.sin(p.ang) * (p.length * 0.48 * dir);
                 state.inkMarks.push({ x: nibX, y: nibY, r: 2.3 + Math.random() * 2.1, alpha: 0.75 });
                 if (state.inkMarks.length > 260) state.inkMarks.shift();
               }
@@ -1433,15 +1433,16 @@
             ctx.fillStyle = "#bf3b2b";
             ctx.fillRect(L * 0.04, -R * 1.15, 16, R * 2.3);
           }
+          const td = pen.tipDir || -1;
           if (att.tip === "steel" || att.tip === "tungsten") {
             ctx.fillStyle = att.tip === "steel" ? "#d5dde8" : "#4b5563";
             ctx.beginPath();
-            ctx.moveTo(L * 0.44, -R * 0.65); ctx.lineTo(L * 0.58, 0); ctx.lineTo(L * 0.44, R * 0.65);
+            ctx.moveTo(td * L * 0.44, -R * 0.65); ctx.lineTo(td * L * 0.58, 0); ctx.lineTo(td * L * 0.44, R * 0.65);
             ctx.closePath(); ctx.fill();
           } else if (att.tip === "nib") {
             ctx.fillStyle = "#f5b041";
             ctx.beginPath();
-            ctx.moveTo(L * 0.44, -R * 0.55); ctx.lineTo(L * 0.60, 0); ctx.lineTo(L * 0.44, R * 0.55);
+            ctx.moveTo(td * L * 0.44, -R * 0.55); ctx.lineTo(td * L * 0.60, 0); ctx.lineTo(td * L * 0.44, R * 0.55);
             ctx.closePath(); ctx.fill();
           }
           if (att.body === "flames") {
