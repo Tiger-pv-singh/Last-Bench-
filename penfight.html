@@ -431,7 +431,8 @@
         <span class="brand-sub">3D Bench</span>
       </div>
       <div class="hud-actions">
-        <a class="desk-btn" href="index.html" title="Go to Chopsticks Game">&larr; Chopsticks</a>
+        <a class="desk-btn" href="index.html" title="Back to Home">&larr; Home</a>
+        <a class="desk-btn" href="chopsticks.html" title="Go to Chopsticks Game">Chopsticks</a>
         <button class="desk-btn" id="btnMode">Championship</button>
         <button class="desk-btn" id="btnOnline">Online 1v1</button>
         <button class="desk-btn" id="btnChamp">Rivals</button>
@@ -458,6 +459,7 @@
         <button class="desk-btn mini-btn" id="btnSpin">Spin: Off</button>
         <button class="desk-btn mini-btn" id="btnDeskSkin">Desk: Wood</button>
         <button class="desk-btn mini-btn" id="btnAimMode">Aim: Direct</button>
+        <button class="desk-btn mini-btn" id="btnMutator">Mutator: Normal</button>
         <button class="desk-btn mini-btn" id="btnSound">Sound: On</button>
       </div>
       <div class="slip coach-slip" id="coachSlip">
@@ -737,6 +739,7 @@
         shotMode: "flick", // "flick" | "shove"
         viewMode: "3d",    // "3d" | "top"
         deskSkinIdx: 0,
+        mutator: "normal",
         aimAnywhere: window.innerWidth < 720,
         survivalWave: 1,
         slowMo: 1.0,
@@ -1439,6 +1442,7 @@
         while (penMeshesGroup.children.length) penMeshesGroup.remove(penMeshesGroup.children[0]);
         for (const p of state.pens) {
           p.mesh = build3DPenMesh(p);
+          if (state.mutator === "giant") p.mesh.scale.setScalar(1.45);
           penMeshesGroup.add(p.mesh);
         }
       }
@@ -1540,12 +1544,14 @@
         if (att.body === "long") length += 22;
         if (att.body === "spring") power += 0.16;
         if (att.body === "flames") power += 0.06;
+        let radius = spec.radius;
+        if (state.mutator === "giant") { length *= 1.45; radius *= 1.45; mass *= 1.25; }
 
         return {
           ...spec,
-          mass, power, friction, length, inkTrail, whiteoutTrail, bounce, attachments: att,
+          mass, power, friction, length, radius, inkTrail, whiteoutTrail, bounce, attachments: att,
           baseMass: mass, basePower: power, owner,
-          x, y, vy3d: 0, posY: spec.radius,
+          x, y, vy3d: 0, posY: radius,
           vx: 0, vy: 0, ang, omega: 0,
           buffs: { turbo: 0, heavy: 0, shield: 0, shock: 0, double: 0, magnet: 0, ghost: 0 },
           skipTurns: 0, falling: false, offDesk: false, capPopped: false
@@ -1708,6 +1714,8 @@
         document.getElementById("btnSpin").textContent = state.spinMode === 0 ? "Spin: Off" : (state.spinMode < 0 ? "Spin: Left" : "Spin: Right");
         document.getElementById("btnDeskSkin").textContent = `Desk: ${(DESK_SKINS[state.deskSkinIdx] || DESK_SKINS[0]).name}`;
         document.getElementById("btnAimMode").textContent = `Aim: ${state.aimAnywhere ? "Anywhere" : "Direct"}`;
+        const mutLabels = { normal: "Normal", ice: "Ice Rink", giant: "Giant Pens", lowg: "Low-G" };
+        document.getElementById("btnMutator").textContent = `Mutator: ${mutLabels[state.mutator] || "Normal"}`;
       }
 
       // --- Collision Helpers ---
@@ -1830,7 +1838,11 @@
             }
 
             p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.omega * dt;
-            const effFric = Math.min(0.985, Math.max(0.90, p.friction + skinFriction));
+            if (p.posY > p.radius || p.vy3d > 0) {
+              p.vy3d -= 0.38 * dt; p.posY += p.vy3d * dt;
+              if (p.posY <= p.radius) { p.posY = p.radius; p.vy3d = 0; }
+            }
+            const effFric = state.mutator === "ice" ? 0.988 : Math.min(0.985, Math.max(0.90, p.friction + skinFriction));
             p.vx *= Math.pow(effFric, dt);
             p.vy *= Math.pow(effFric, dt);
             p.omega *= Math.pow(0.935, dt);
@@ -1994,6 +2006,7 @@
                 if (hitSpd > 0.8) {
                   sfx.clack(hitSpd);
                   haptic(hitSpd > 5 ? 24 : 12);
+                  if (state.mutator === "lowg") { a.vy3d = 3.2; b.vy3d = 3.2; }
                   spawnSparks((cp.c1x + cp.c2x) * 0.5, (cp.c1y + cp.c2y) * 0.5, 0xfff5d6, 10);
                   if (hitSpd > 6.5) {
                     const victim = a.mass < b.mass ? a : b;
@@ -2009,6 +2022,7 @@
                       });
                       rebuildItemsAndObstacles();
                       setCoach("Cap popped off!");
+                      if (victim.owner === 1 && state.mode === "champ") showBubble(`${currentRival().name}: "Hey, my cap!!"`);
                     }
                   }
                   if (a.buffs.shock > 0) {
@@ -2358,7 +2372,7 @@
         const isShove = state.shotMode === "shove";
         const baseF = isShove ? 16.5 : 21.5;
         let stealthMult = 1.0;
-        if (state.teacherLooking) { showBubble("Teacher almost caught you!"); }
+        if (state.teacherLooking) { showBubble(state.mode === "champ" ? `${currentRival().name}: "Sir!! Look at them!!"` : "Teacher almost caught you!"); }
         else if (state.stealthBonus) { stealthMult = 1.1; state.stealthBonus = false; teacherPill.textContent = "🔔 Teacher: Back Turned"; }
         const ratio = dist / maxPull;
         const force = ratio * baseF * pen.power * stealthMult;
@@ -2551,6 +2565,11 @@
       document.getElementById("btnAimMode").addEventListener("click", () => {
         state.aimAnywhere = !state.aimAnywhere;
         updateHUD();
+      });
+      document.getElementById("btnMutator").addEventListener("click", () => {
+        const order = ["normal", "ice", "giant", "lowg"];
+        state.mutator = order[(order.indexOf(state.mutator) + 1) % order.length];
+        resetRound();
       });
       document.getElementById("btnShareLink").addEventListener("click", () => {
         if (!net.roomCode) return;

@@ -1,8 +1,9 @@
-const CACHE_NAME = "lastbench-v1";
+const CACHE_NAME = "lastbench-v2";
 const CORE_ASSETS = [
   "./",
   "index.html",
   "penfight.html",
+  "chopsticks.html",
   "favicon.svg",
   "manifest.json"
 ];

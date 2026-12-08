@@ -2,7 +2,7 @@
   "name": "Last Bench Games",
   "short_name": "Last Bench",
   "description": "3D Pen Fight & Chopsticks on the last bench — play solo, Pass & Play, or Online 1v1.",
-  "start_url": "penfight.html",
+  "start_url": "index.html",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#231c16",
